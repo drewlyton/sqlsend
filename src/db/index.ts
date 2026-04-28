@@ -19,3 +19,7 @@ const sqlite = new Database(dbPath)
 sqlite.pragma('journal_mode = WAL')
 
 export const db = drizzle(sqlite, { schema })
+
+// Run pending migrations on startup (idempotent, sync)
+import { runMigrations } from './migrate'
+runMigrations()
