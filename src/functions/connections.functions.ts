@@ -6,8 +6,9 @@ import {
   insertConnection,
 } from '#/db/queries/connections'
 import type { Connection } from '#/db/queries/connections'
-import { BigQueryConfigSchema } from '#/connectors/bigquery/config'
+import { getBigQueryConfigSchema } from '#/connectors/bigquery/config'
 import { createConnector } from '#/connectors/factory'
+import { isDevMode } from '#/lib/env'
 import type { ConnectionType, ColumnSchema } from '#/connectors/types'
 
 // ---------------------------------------------------------------------------
@@ -53,18 +54,20 @@ function redactConnection(conn: Connection): RedactedConnection {
 }
 
 // ---------------------------------------------------------------------------
-// Validation schemas
+// Validation schemas — pick dev or production variant at module load
 // ---------------------------------------------------------------------------
+
+const configSchema = getBigQueryConfigSchema(isDevMode)
 
 const CreateConnectionSchema = z.object({
   name: z.string().min(1, 'Name is required'),
   type: z.literal('bigquery'),
-  config: BigQueryConfigSchema,
+  config: configSchema,
 })
 
 const TestConnectionSchema = z.object({
   type: z.literal('bigquery'),
-  config: BigQueryConfigSchema,
+  config: configSchema,
 })
 
 const PreviewQuerySchema = z.object({
@@ -134,6 +137,7 @@ export const testConnection = createServerFn({ method: 'POST' })
     const connector = createConnector(
       data.type as ConnectionType,
       data.config as unknown as Record<string, unknown>,
+      isDevMode,
     )
     return connector.testConnection()
   })
@@ -154,6 +158,7 @@ export const previewQuery = createServerFn({ method: 'POST' })
     const connector = createConnector(
       connection.type as ConnectionType,
       connection.config,
+      isDevMode,
     )
 
     try {

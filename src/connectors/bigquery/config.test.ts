@@ -3,7 +3,7 @@ import { validateBigQueryConfig } from './config'
 
 const validKey = JSON.stringify({ type: 'service_account', project_id: 'test' })
 
-describe('validateBigQueryConfig', () => {
+describe('validateBigQueryConfig (production)', () => {
   it('accepts a valid config with all required fields', () => {
     const config = validateBigQueryConfig({
       projectId: 'my-project',
@@ -52,5 +52,44 @@ describe('validateBigQueryConfig', () => {
     expect(() => validateBigQueryConfig(null)).toThrow()
     expect(() => validateBigQueryConfig('string')).toThrow()
     expect(() => validateBigQueryConfig(42)).toThrow()
+  })
+})
+
+describe('validateBigQueryConfig (dev mode)', () => {
+  const devMode = true
+
+  it('accepts config without serviceAccountKey', () => {
+    const config = validateBigQueryConfig(
+      { projectId: 'my-project' },
+      devMode,
+    )
+
+    expect(config.projectId).toBe('my-project')
+    expect(config.serviceAccountKey).toBeUndefined()
+    expect(config.location).toBe('US')
+  })
+
+  it('accepts config with a valid serviceAccountKey', () => {
+    const config = validateBigQueryConfig(
+      { projectId: 'my-project', serviceAccountKey: validKey },
+      devMode,
+    )
+
+    expect(config.serviceAccountKey).toBe(validKey)
+  })
+
+  it('throws when serviceAccountKey is present but not valid JSON', () => {
+    expect(() =>
+      validateBigQueryConfig(
+        { projectId: 'my-project', serviceAccountKey: 'not-json' },
+        devMode,
+      ),
+    ).toThrow('Service account key must be valid JSON')
+  })
+
+  it('still requires projectId', () => {
+    expect(() => validateBigQueryConfig({}, devMode)).toThrow(
+      'Invalid BigQuery config',
+    )
   })
 })

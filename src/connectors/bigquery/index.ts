@@ -14,13 +14,19 @@ export class BigQueryConnector implements WarehouseConnector {
   private location: string
 
   constructor(private config: BigQueryConfig) {
-    const credentials = JSON.parse(config.serviceAccountKey) as {
-      client_email: string
-      private_key: string
-    }
+    // If a service account key is provided, use explicit credentials.
+    // Otherwise fall back to Application Default Credentials (ADC),
+    // which picks up local gcloud credentials in dev.
+    const credentials = config.serviceAccountKey
+      ? (JSON.parse(config.serviceAccountKey) as {
+          client_email: string
+          private_key: string
+        })
+      : undefined
+
     this.client = new BigQuery({
       projectId: config.projectId,
-      credentials,
+      ...(credentials ? { credentials } : {}),
     })
     this.location = config.location ?? 'US'
   }
