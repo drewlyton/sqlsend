@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@google-cloud/bigquery": "^8.3.0",
+    "@knocklabs/node": "^1.32.0",
     "@tailwindcss/vite": "^4.1.18",
     "@tanstack/react-devtools": "latest",
     "@tanstack/react-query": "latest",

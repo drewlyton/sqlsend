@@ -8,6 +8,13 @@
       "when": 1777051591214,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1777403539569,
+      "tag": "0001_fine_microbe",
+      "breakpoints": true
     }
   ]
 }
