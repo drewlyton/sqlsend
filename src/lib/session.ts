@@ -22,17 +22,10 @@ function deriveSessionSecret(adminPassword: string): string {
 /**
  * Build the session config for TanStack Start's built-in session API.
  *
- * Requires `SQLSEND_ADMIN_PASSWORD` to be set. Throws at call time if missing
- * so the error surfaces clearly on the first request, not at import time.
+ * Falls back to 'admin' when `SQLSEND_ADMIN_PASSWORD` is not set.
  */
 export function getSessionConfig(): SessionConfig {
-  const adminPassword = process.env.SQLSEND_ADMIN_PASSWORD
-  if (!adminPassword) {
-    throw new Error(
-      'SQLSEND_ADMIN_PASSWORD environment variable is required. ' +
-        'Set it to a password of your choice to secure the admin UI.',
-    )
-  }
+  const adminPassword = process.env.SQLSEND_ADMIN_PASSWORD || 'admin'
 
   return {
     password: deriveSessionSecret(adminPassword),
