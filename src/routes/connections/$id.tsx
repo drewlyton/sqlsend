@@ -1,11 +1,19 @@
 import { useState } from 'react'
-import { createFileRoute } from '@tanstack/react-router'
-import { useQuery, useMutation } from '@tanstack/react-query'
-import { getConnection, previewQuery } from '#/functions/connections.functions'
+import { createFileRoute, useRouteContext } from '@tanstack/react-router'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  getConnection,
+  previewQuery,
+  updateConnectionFn,
+} from '#/functions/connections.functions'
 import type { QueryPreviewResult } from '#/functions/connections.functions'
 import { ResultsTable } from '#/components/results-table'
+import {
+  ConnectionForm,
+  type ConnectionFormValues,
+} from '#/components/connection-form'
 import { formatBytes } from '#/lib/format'
-import { Loader2 } from 'lucide-react'
+import { Loader2, Pencil } from 'lucide-react'
 
 export const Route = createFileRoute('/connections/$id')({
   loader: async ({ context, params }) => {
@@ -19,16 +27,50 @@ export const Route = createFileRoute('/connections/$id')({
 
 function ConnectionDetail() {
   const { id } = Route.useParams()
+  const queryClient = useQueryClient()
+  const routeContext = useRouteContext({ from: '__root__' })
+  const devMode = (routeContext as Record<string, unknown>).devMode as
+    | boolean
+    | undefined
+
   const { data: connection } = useQuery({
     queryKey: ['connections', id],
     queryFn: () => getConnection({ data: { id } }),
   })
 
+  const [isEditing, setIsEditing] = useState(false)
   const [sql, setSql] = useState('')
 
   const preview = useMutation({
     mutationFn: (query: string) =>
       previewQuery({ data: { connectionId: id, sql: query } }),
+  })
+
+  const updateMutation = useMutation({
+    mutationFn: (values: ConnectionFormValues) =>
+      updateConnectionFn({
+        data: {
+          id,
+          name: values.name,
+          config: {
+            ...(values.projectId ? { projectId: values.projectId } : {}),
+            ...(values.serviceAccountKey
+              ? { serviceAccountKey: values.serviceAccountKey }
+              : {}),
+            ...(values.defaultDataset !== undefined
+              ? { defaultDataset: values.defaultDataset }
+              : {}),
+            ...(values.location !== undefined
+              ? { location: values.location }
+              : {}),
+          },
+        },
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['connections', id] })
+      await queryClient.invalidateQueries({ queryKey: ['connections'] })
+      setIsEditing(false)
+    },
   })
 
   if (!connection) {
@@ -42,12 +84,63 @@ function ConnectionDetail() {
     )
   }
 
+  const config = connection.config as Record<string, string>
   const previewData = preview.data as QueryPreviewResult | undefined
+
+  // Build initial values for the edit form from the current connection.
+  // serviceAccountKey is always empty — it's redacted, so the user
+  // must paste a new one or leave blank to keep the current value.
+  const editInitialValues: ConnectionFormValues = {
+    name: connection.name,
+    projectId: config.projectId ?? '',
+    serviceAccountKey: '',
+    defaultDataset: config.defaultDataset ?? '',
+    location: config.location ?? '',
+  }
+
+  if (isEditing) {
+    return (
+      <div className="mx-auto max-w-xl">
+        <h2 className="text-2xl font-bold">Edit Connection</h2>
+        <div className="mt-6">
+          <ConnectionForm
+            initialValues={editInitialValues}
+            devMode={devMode ?? false}
+            mode="edit"
+            onSubmit={(values) => updateMutation.mutate(values)}
+            isSaving={updateMutation.isPending}
+            saveError={
+              updateMutation.isError
+                ? updateMutation.error instanceof Error
+                  ? updateMutation.error.message
+                  : 'Failed to update connection'
+                : undefined
+            }
+            submitLabel="Save Changes"
+            onCancel={() => {
+              updateMutation.reset()
+              setIsEditing(false)
+            }}
+          />
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div>
       {/* Connection info */}
-      <h2 className="text-2xl font-bold">{connection.name}</h2>
+      <div className="flex items-center gap-3">
+        <h2 className="text-2xl font-bold">{connection.name}</h2>
+        <button
+          type="button"
+          onClick={() => setIsEditing(true)}
+          className="rounded p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+          title="Edit connection"
+        >
+          <Pencil className="h-4 w-4" />
+        </button>
+      </div>
 
       <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
         <div>
@@ -56,16 +149,20 @@ function ConnectionDetail() {
         </div>
         <div>
           <dt className="font-medium text-gray-500">Project ID</dt>
-          <dd className="mt-0.5 font-mono text-xs">
-            {(connection.config as Record<string, string>).projectId}
-          </dd>
+          <dd className="mt-0.5 font-mono text-xs">{config.projectId}</dd>
         </div>
-        {(connection.config as Record<string, string>).defaultDataset && (
+        {config.defaultDataset && (
           <div>
             <dt className="font-medium text-gray-500">Default Dataset</dt>
             <dd className="mt-0.5 font-mono text-xs">
-              {(connection.config as Record<string, string>).defaultDataset}
+              {config.defaultDataset}
             </dd>
+          </div>
+        )}
+        {config.location && (
+          <div>
+            <dt className="font-medium text-gray-500">Location</dt>
+            <dd className="mt-0.5 font-mono text-xs">{config.location}</dd>
           </div>
         )}
         <div>

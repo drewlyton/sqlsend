@@ -4,6 +4,7 @@ import {
   getAllConnections,
   getConnectionById,
   insertConnection,
+  updateConnection as updateConnectionInDb,
 } from '#/db/queries/connections'
 import type { Connection } from '#/db/queries/connections'
 import { getBigQueryConfigSchema } from '#/connectors/bigquery/config'
@@ -68,6 +69,19 @@ const CreateConnectionSchema = z.object({
 const TestConnectionSchema = z.object({
   type: z.literal('bigquery'),
   config: configSchema,
+})
+
+const UpdateConnectionSchema = z.object({
+  id: z.string().min(1, 'Connection ID is required'),
+  name: z.string().min(1, 'Name is required').optional(),
+  config: z
+    .object({
+      projectId: z.string().min(1).optional(),
+      serviceAccountKey: z.string().optional(),
+      defaultDataset: z.string().optional(),
+      location: z.string().optional(),
+    })
+    .optional(),
 })
 
 const PreviewQuerySchema = z.object({
@@ -175,4 +189,39 @@ export const previewQuery = createServerFn({ method: 'POST' })
         err instanceof Error ? err.message : 'An unknown error occurred'
       return { error: message }
     }
+  })
+
+/**
+ * Update an existing connection. Merges partial config fields into the
+ * existing config so callers can update individual fields without
+ * resending everything. Returns the updated connection (redacted).
+ */
+export const updateConnectionFn = createServerFn({ method: 'POST' })
+  .inputValidator(UpdateConnectionSchema)
+  .handler(async ({ data }): Promise<RedactedConnection> => {
+    const existing = getConnectionById(data.id)
+    if (!existing) {
+      throw new Error('Connection not found')
+    }
+
+    // Merge incoming config fields into the existing config.
+    // Omitted fields keep their current value. Empty string for
+    // serviceAccountKey is ignored (keeps the existing key).
+    const mergedConfig = { ...existing.config }
+    if (data.config) {
+      if (data.config.projectId) mergedConfig.projectId = data.config.projectId
+      if (data.config.serviceAccountKey)
+        mergedConfig.serviceAccountKey = data.config.serviceAccountKey
+      if (data.config.defaultDataset !== undefined)
+        mergedConfig.defaultDataset = data.config.defaultDataset
+      if (data.config.location !== undefined)
+        mergedConfig.location = data.config.location
+    }
+
+    const updated = updateConnectionInDb(data.id, {
+      ...(data.name ? { name: data.name } : {}),
+      config: mergedConfig,
+    })
+
+    return redactConnection(updated)
   })
