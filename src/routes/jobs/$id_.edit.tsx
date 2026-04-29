@@ -11,6 +11,7 @@ import {
 import { getJob, updateJobFn } from '#/functions/jobs.functions'
 import type { SerializableJobWithDryRun } from '#/functions/jobs.functions'
 import { ResultsTable } from '#/components/results-table'
+import { SchedulePicker } from '#/components/schedule-picker'
 import { formatBytes } from '#/lib/format'
 import { Loader2, RefreshCw, CheckCircle, XCircle } from 'lucide-react'
 import type { ColumnSchema } from '#/connectors/types'
@@ -484,17 +485,11 @@ function EditJob() {
               Schedule{' '}
               <span className="font-normal text-gray-400">(optional)</span>
             </label>
-            <input
+            <SchedulePicker
               id="schedule"
-              type="text"
               value={schedule}
-              onChange={(e) => setSchedule(e.target.value)}
-              placeholder="0 9 * * * (daily at 9am)"
-              className="mt-1 block w-full rounded border border-gray-300 px-3 py-2 font-mono text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
+              onChange={setSchedule}
             />
-            <p className="mt-1 text-xs text-gray-500">
-              Cron expression. Leave blank for manual-only.
-            </p>
           </div>
         </div>
 

@@ -24,6 +24,7 @@
     "@tanstack/react-start": "latest",
     "@tanstack/router-plugin": "^1.132.0",
     "better-sqlite3": "^12.9.0",
+    "croner": "^10.0.1",
     "drizzle-orm": "^0.45.2",
     "lucide-react": "^0.545.0",
     "react": "^19.2.0",
@@ -50,6 +51,7 @@
   },
   "pnpm": {
     "onlyBuiltDependencies": [
+      "better-sqlite3",
       "esbuild",
       "lightningcss"
     ]

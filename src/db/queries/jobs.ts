@@ -1,4 +1,4 @@
-import { eq, isNull, and, desc } from 'drizzle-orm'
+import { eq, isNull, isNotNull, and, desc } from 'drizzle-orm'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import { db } from '../index'
 import { jobs, type JobSelect } from '../schema'
@@ -180,14 +180,35 @@ export function createJobQueries(database: DB) {
     },
 
     /**
-     * Soft-delete a job by setting `deletedAt` to now.
+     * Soft-delete a job by setting `deletedAt` to now and `enabled` to false.
+     * Disabling ensures the scheduler removes the cron for this job.
      */
     deleteJob(id: string): void {
       database
         .update(jobs)
-        .set({ deletedAt: new Date(), updatedAt: new Date() })
+        .set({ deletedAt: new Date(), enabled: false, updatedAt: new Date() })
         .where(eq(jobs.id, id))
         .run()
+    },
+
+    /**
+     * List all enabled, non-deleted jobs that have a cron schedule.
+     * Used by the scheduler to initialize cron instances on startup.
+     */
+    getScheduledJobs(): Job[] {
+      const rows = database
+        .select()
+        .from(jobs)
+        .where(
+          and(
+            isNotNull(jobs.schedule),
+            eq(jobs.enabled, true),
+            isNull(jobs.deletedAt),
+          ),
+        )
+        .all()
+
+      return rows.map(toJob)
     },
 
     /**
@@ -222,6 +243,7 @@ const queries = createJobQueries(db)
 export const insertJob = queries.insertJob
 export const getJobById = queries.getJobById
 export const getAllJobs = queries.getAllJobs
+export const getScheduledJobs = queries.getScheduledJobs
 export const updateJob = queries.updateJob
 export const deleteJob = queries.deleteJob
 export const updateJobDryRunResult = queries.updateJobDryRunResult

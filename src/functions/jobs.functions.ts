@@ -10,6 +10,7 @@ import {
 } from '#/db/queries/jobs'
 import type { Job } from '#/db/queries/jobs'
 import { dryRun } from '#/engine/dry-run'
+import { syncSchedule, removeSchedule } from '#/engine/scheduler'
 import type { DryRunResult } from '#/engine/types'
 import type { ColumnSchema } from '#/connectors/types'
 import type { TemplateVariable } from '#/providers/types'
@@ -87,6 +88,7 @@ const UpdateJobSchema = z.object({
   columnMapping: z.record(z.string(), z.string()).optional(),
   requiredVariables: z.array(z.string()).optional(),
   schedule: z.string().nullable().optional(),
+  enabled: z.boolean().optional(),
   maxRows: z.number().int().positive().optional(),
   maxRetries: z.number().int().min(0).optional(),
   timeoutSeconds: z.number().int().positive().optional(),
@@ -153,6 +155,11 @@ export const createJobFn = createServerFn({ method: 'POST' })
     const dryRunResult = await dryRun(job.id)
     const updatedJob = updateJobDryRunResult(job.id, dryRunResult)
 
+    // If the job has a schedule, register it with the scheduler
+    if (job.schedule) {
+      syncSchedule(job.id)
+    }
+
     return {
       ...toSerializableJob(updatedJob),
       dryRunResult: toSerializableDryRun(dryRunResult),
@@ -174,7 +181,32 @@ export const updateJobFn = createServerFn({ method: 'POST' })
     const { id, ...updateFields } = data
     updateJobInDb(id, updateFields)
 
-    // Re-run dry-run after changes
+    // Sync the cron schedule whenever a job is updated
+    syncSchedule(id)
+
+    // Re-run dry-run after changes (skip if only toggling enabled)
+    const isToggleOnly =
+      Object.keys(updateFields).length === 1 && 'enabled' in updateFields
+    if (isToggleOnly) {
+      const job = getJobById(id)
+      if (!job) throw new Error('Job not found')
+      return {
+        ...toSerializableJob(job),
+        dryRunResult: toSerializableDryRun(
+          job.lastDryRunResult ?? {
+            valid: false,
+            queryColumns: [],
+            requiredVariables: [],
+            missingVariables: [],
+            unmappedColumns: [],
+            sampleRows: [],
+            rowCount: 0,
+            error: 'No dry-run result yet',
+          },
+        ),
+      }
+    }
+
     const dryRunResult = await dryRun(id)
     const finalJob = updateJobDryRunResult(id, dryRunResult)
 
@@ -201,6 +233,7 @@ export const deleteJobFn = createServerFn({ method: 'POST' })
   })
   .handler(async ({ data }): Promise<void> => {
     deleteJobInDb(data.id)
+    removeSchedule(data.id)
   })
 
 /**

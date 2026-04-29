@@ -3,6 +3,7 @@ import { createFileRoute, useNavigate, Link } from '@tanstack/react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   getJob,
+  updateJobFn,
   dryRunJobFn,
   deleteJobFn,
 } from '#/functions/jobs.functions'
@@ -11,7 +12,8 @@ import { listProviders } from '#/functions/providers.functions'
 import { triggerJobFn, listRunsFn } from '#/functions/runs.functions'
 import { DryRunBanner } from '#/components/dry-run-banner'
 import { RunStatusBadge } from '#/components/run-status-badge'
-import { Loader2, Pencil, Trash2, RefreshCw, Play } from 'lucide-react'
+import { ScheduleDisplay } from '#/components/schedule-picker'
+import { Loader2, Pencil, Trash2, RefreshCw, Play, Power } from 'lucide-react'
 
 export const Route = createFileRoute('/jobs/$id')({
   loader: async ({ context, params }) => {
@@ -67,6 +69,15 @@ function JobDetail() {
   })
 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+
+  const toggleEnabledMutation = useMutation({
+    mutationFn: (enabled: boolean) =>
+      updateJobFn({ data: { id, enabled } }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['jobs', id] })
+      await queryClient.invalidateQueries({ queryKey: ['jobs'] })
+    },
+  })
 
   const triggerMutation = useMutation({
     mutationFn: () => triggerJobFn({ data: { jobId: id } }),
@@ -125,6 +136,25 @@ function JobDetail() {
         >
           {job.enabled ? 'Enabled' : 'Disabled'}
         </span>
+        {job.schedule && (
+          <button
+            type="button"
+            onClick={() => toggleEnabledMutation.mutate(!job.enabled)}
+            disabled={toggleEnabledMutation.isPending}
+            className={`rounded p-1.5 ${
+              job.enabled
+                ? 'text-green-600 hover:bg-green-50 hover:text-green-700'
+                : 'text-gray-400 hover:bg-gray-100 hover:text-gray-600'
+            } disabled:opacity-50`}
+            title={job.enabled ? 'Disable schedule' : 'Enable schedule'}
+          >
+            {toggleEnabledMutation.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Power className="h-4 w-4" />
+            )}
+          </button>
+        )}
         <button
           type="button"
           onClick={() =>
@@ -175,9 +205,15 @@ function JobDetail() {
         </div>
         <div>
           <dt className="font-medium text-gray-500">Schedule</dt>
-          <dd className="mt-0.5 font-mono text-xs">
-            {job.schedule ?? (
-              <span className="font-sans text-gray-400">Manual only</span>
+          <dd className="mt-0.5">
+            {job.schedule ? (
+              <ScheduleDisplay
+                expression={job.schedule}
+                enabled={job.enabled}
+                nextRunCount={3}
+              />
+            ) : (
+              <span className="text-sm text-gray-400">Manual only</span>
             )}
           </dd>
         </div>

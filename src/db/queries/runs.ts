@@ -86,6 +86,20 @@ type DB = BetterSQLite3Database<typeof schema>
 export function createRunQueries(database: DB) {
   return {
     /**
+     * Get all runs with status 'running'. Used by crash recovery on startup
+     * to detect runs that were in-flight when the process died.
+     */
+    getStuckRuns(): Run[] {
+      const rows = database
+        .select()
+        .from(runs)
+        .where(eq(runs.status, 'running'))
+        .all()
+
+      return rows.map(toRun)
+    },
+
+    /**
      * Insert a new run with status 'pending'. Returns the created Run.
      */
     insertRun(input: RunInsertInput): Run {
@@ -315,6 +329,7 @@ export function createRunQueries(database: DB) {
 
 const queries = createRunQueries(db)
 
+export const getStuckRuns = queries.getStuckRuns
 export const insertRun = queries.insertRun
 export const claimPendingRuns = queries.claimPendingRuns
 export const updateRunStatus = queries.updateRunStatus

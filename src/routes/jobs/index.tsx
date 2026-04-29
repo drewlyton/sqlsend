@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { listJobs } from '#/functions/jobs.functions'
 import { listConnections } from '#/functions/connections.functions'
 import { listProviders } from '#/functions/providers.functions'
+import { getNextRunTime } from '#/components/schedule-picker'
 
 export const Route = createFileRoute('/jobs/')({
   loader: async ({ context }) => {
@@ -70,6 +71,7 @@ function JobsList() {
               <th className="pb-2 font-medium">Connection</th>
               <th className="pb-2 font-medium">Provider</th>
               <th className="pb-2 font-medium">Schedule</th>
+              <th className="pb-2 font-medium">Next Run</th>
               <th className="pb-2 font-medium">Created</th>
             </tr>
           </thead>
@@ -98,9 +100,35 @@ function JobsList() {
                     <span className="text-gray-400">Unknown</span>
                   )}
                 </td>
-                <td className="py-3 font-mono text-xs">
-                  {job.schedule ?? (
-                    <span className="text-gray-400">Manual</span>
+                <td className="py-3">
+                  {job.schedule ? (
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs">{job.schedule}</span>
+                      {!job.enabled && (
+                        <span className="rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-500">
+                          Paused
+                        </span>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="text-gray-400 text-xs">Manual</span>
+                  )}
+                </td>
+                <td className="py-3 text-xs text-gray-500">
+                  {job.schedule && job.enabled ? (
+                    (() => {
+                      const next = getNextRunTime(job.schedule)
+                      return next
+                        ? next.toLocaleString(undefined, {
+                            month: 'short',
+                            day: 'numeric',
+                            hour: 'numeric',
+                            minute: '2-digit',
+                          })
+                        : '\u2014'
+                    })()
+                  ) : (
+                    <span className="text-gray-300">&mdash;</span>
                   )}
                 </td>
                 <td className="py-3 text-gray-500">
