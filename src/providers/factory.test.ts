@@ -11,7 +11,10 @@ describe('createProvider factory', () => {
   // -------------------------------------------------------------------------
 
   it('returns a KnockProvider for type "knock"', () => {
-    const provider = createProvider('knock', { apiKey: 'sk_test_123' })
+    const provider = createProvider('knock', {
+      apiKey: 'sk_test_123',
+      serviceToken: 'knock_st_test_456',
+    })
     expect(provider).toBeInstanceOf(KnockProvider)
   })
 
@@ -30,11 +33,21 @@ describe('createProvider factory', () => {
   // -------------------------------------------------------------------------
 
   it('throws for knock with missing apiKey', () => {
-    expect(() => createProvider('knock', {})).toThrow()
+    expect(() =>
+      createProvider('knock', { serviceToken: 'knock_st_test' }),
+    ).toThrow()
   })
 
   it('throws for knock with empty apiKey', () => {
-    expect(() => createProvider('knock', { apiKey: '' })).toThrow()
+    expect(() =>
+      createProvider('knock', { apiKey: '', serviceToken: 'knock_st_test' }),
+    ).toThrow()
+  })
+
+  it('throws for knock with missing serviceToken', () => {
+    expect(() =>
+      createProvider('knock', { apiKey: 'sk_test' }),
+    ).toThrow()
   })
 
   it('throws for postmark with missing serverToken', () => {

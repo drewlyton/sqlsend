@@ -44,6 +44,12 @@ const CONFIG_FIELDS: Record<ProviderType, ConfigField[]> = {
       placeholder: 'sk_...',
       required: true,
     },
+    {
+      key: 'serviceToken',
+      label: 'Service Token',
+      placeholder: 'knock_st_...',
+      required: true,
+    },
   ],
   postmark: [
     {

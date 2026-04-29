@@ -35,7 +35,7 @@ function redactProvider(provider: Provider): RedactedProvider {
   for (const [key, value] of Object.entries(provider.config)) {
     if (
       typeof value === 'string' &&
-      (key === 'apiKey' || key === 'serverToken')
+      (key === 'apiKey' || key === 'serverToken' || key === 'serviceToken')
     ) {
       config[key] =
         value.length > 4 ? `***${value.slice(-4)}` : '***'

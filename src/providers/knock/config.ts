@@ -6,6 +6,7 @@ import { z } from 'zod'
 
 export const KnockConfigSchema = z.object({
   apiKey: z.string().min(1, 'API key is required'),
+  serviceToken: z.string().min(1, 'Service token is required'),
 })
 
 export type KnockConfig = z.infer<typeof KnockConfigSchema>
