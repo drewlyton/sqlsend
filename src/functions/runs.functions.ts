@@ -1,0 +1,166 @@
+import { createServerFn } from '@tanstack/react-start'
+import { z } from 'zod'
+import {
+  insertRun,
+  getRunById,
+  getRunDetails,
+  getRunsByJobId,
+  readRunResults,
+  updateRunStatus,
+} from '#/db/queries/runs'
+import { getJobById } from '#/db/queries/jobs'
+import type { Run, RunDetails } from '#/db/queries/runs'
+import type { RowResult } from '#/db/queries/files'
+
+// ---------------------------------------------------------------------------
+// Serializable response types
+// ---------------------------------------------------------------------------
+
+/** Wire-safe Run with Date fields serialized as strings. */
+export type SerializableRun = Omit<
+  Run,
+  'createdAt' | 'updatedAt' | 'startedAt' | 'completedAt'
+> & {
+  createdAt: string
+  updatedAt: string
+  startedAt: string | null
+  completedAt: string | null
+}
+
+/** Wire-safe RunDetails with job name. */
+export type SerializableRunDetails = SerializableRun & {
+  jobName: string
+}
+
+/** Paginated run results response. */
+export type RunResultsResponse = {
+  results: RowResult[]
+  total: number
+  offset: number
+  limit: number
+}
+
+function toSerializableRun(run: Run): SerializableRun {
+  return {
+    ...run,
+    createdAt: run.createdAt.toISOString(),
+    updatedAt: run.updatedAt.toISOString(),
+    startedAt: run.startedAt?.toISOString() ?? null,
+    completedAt: run.completedAt?.toISOString() ?? null,
+  }
+}
+
+function toSerializableRunDetails(run: RunDetails): SerializableRunDetails {
+  return {
+    ...toSerializableRun(run),
+    jobName: run.jobName,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Server functions
+// ---------------------------------------------------------------------------
+
+/**
+ * Trigger a manual run for a job. Creates a pending run and returns it.
+ * The worker loop will pick it up and execute it.
+ */
+export const triggerJobFn = createServerFn({ method: 'POST' })
+  .inputValidator(z.object({ jobId: z.string().min(1, 'Job ID is required') }))
+  .handler(async ({ data }): Promise<SerializableRun> => {
+    const job = getJobById(data.jobId)
+    if (!job) {
+      throw new Error('Job not found')
+    }
+
+    const run = insertRun({ jobId: data.jobId, trigger: 'manual' })
+    return toSerializableRun(run)
+  })
+
+/**
+ * Get a single run with details (including job name).
+ */
+export const getRunFn = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) => {
+    if (
+      !data ||
+      typeof data !== 'object' ||
+      !('runId' in data) ||
+      typeof (data as { runId: unknown }).runId !== 'string'
+    ) {
+      throw new Error('runId is required')
+    }
+    return { runId: (data as { runId: string }).runId }
+  })
+  .handler(async ({ data }): Promise<SerializableRunDetails> => {
+    const run = getRunDetails(data.runId)
+    if (!run) {
+      throw new Error('Run not found')
+    }
+    return toSerializableRunDetails(run)
+  })
+
+/**
+ * List runs for a job, most recent first.
+ */
+export const listRunsFn = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) => {
+    if (
+      !data ||
+      typeof data !== 'object' ||
+      !('jobId' in data) ||
+      typeof (data as { jobId: unknown }).jobId !== 'string'
+    ) {
+      throw new Error('jobId is required')
+    }
+    return { jobId: (data as { jobId: string }).jobId }
+  })
+  .handler(async ({ data }): Promise<SerializableRun[]> => {
+    const runs = getRunsByJobId(data.jobId)
+    return runs.map(toSerializableRun)
+  })
+
+/**
+ * Cancel a pending or running run.
+ */
+export const cancelRunFn = createServerFn({ method: 'POST' })
+  .inputValidator(
+    z.object({ runId: z.string().min(1, 'Run ID is required') }),
+  )
+  .handler(async ({ data }): Promise<SerializableRun> => {
+    const run = getRunById(data.runId)
+    if (!run) {
+      throw new Error('Run not found')
+    }
+
+    if (run.status !== 'pending' && run.status !== 'running') {
+      throw new Error(`Cannot cancel a run with status: ${run.status}`)
+    }
+
+    const updated = updateRunStatus(data.runId, 'cancelled')
+    return toSerializableRun(updated)
+  })
+
+/**
+ * Get paginated row results for a run.
+ */
+export const getRunResultsFn = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) => {
+    if (!data || typeof data !== 'object' || !('runId' in data)) {
+      throw new Error('runId is required')
+    }
+    const d = data as { runId: string; offset?: number; limit?: number }
+    return {
+      runId: String(d.runId),
+      offset: Number(d.offset ?? 0),
+      limit: Number(d.limit ?? 50),
+    }
+  })
+  .handler(async ({ data }): Promise<RunResultsResponse> => {
+    const { results, total } = readRunResults(
+      data.runId,
+      data.offset,
+      data.limit,
+    )
+    return { results, total, offset: data.offset, limit: data.limit }
+  })

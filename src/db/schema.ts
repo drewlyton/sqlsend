@@ -80,3 +80,45 @@ export const jobs = sqliteTable('jobs', {
 
 export type JobSelect = typeof jobs.$inferSelect
 export type JobInsert = typeof jobs.$inferInsert
+
+// ---------------------------------------------------------------------------
+// Runs — job execution records (state machine: pending → running → completed/failed/cancelled)
+// ---------------------------------------------------------------------------
+export const runs = sqliteTable('runs', {
+  id: text('id').primaryKey(), // crypto.randomUUID()
+  jobId: text('job_id').notNull(), // FK to jobs
+  status: text('status').notNull(), // 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'
+  trigger: text('trigger').notNull(), // 'manual' | 'scheduled'
+  rowCount: integer('row_count'), // total rows from query (null until query completes)
+  sendAttempted: integer('send_attempted').notNull().default(0),
+  sendSucceeded: integer('send_succeeded').notNull().default(0),
+  sendFailed: integer('send_failed').notNull().default(0),
+  error: text('error'), // error message if status is 'failed'
+  startedAt: integer('started_at', { mode: 'timestamp_ms' }),
+  completedAt: integer('completed_at', { mode: 'timestamp_ms' }),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+})
+
+export type RunSelect = typeof runs.$inferSelect
+export type RunInsert = typeof runs.$inferInsert
+
+// ---------------------------------------------------------------------------
+// Run result files — pointers to NDJSON files containing per-row send results
+// ---------------------------------------------------------------------------
+export const runResultFiles = sqliteTable('run_result_files', {
+  runId: text('run_id').primaryKey(), // FK to runs (1:1)
+  filePath: text('file_path').notNull(), // e.g. data/runs/<run-id>/results.ndjson
+  rowCount: integer('row_count').notNull(),
+  sizeBytes: integer('size_bytes').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+})
+
+export type RunResultFileSelect = typeof runResultFiles.$inferSelect
+export type RunResultFileInsert = typeof runResultFiles.$inferInsert

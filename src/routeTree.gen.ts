@@ -20,6 +20,7 @@ import { Route as JobsNewRouteImport } from './routes/jobs/new'
 import { Route as JobsIdRouteImport } from './routes/jobs/$id'
 import { Route as ConnectionsNewRouteImport } from './routes/connections/new'
 import { Route as ConnectionsIdRouteImport } from './routes/connections/$id'
+import { Route as JobsIdRunsRunIdRouteImport } from './routes/jobs/$id.runs.$runId'
 
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
@@ -76,32 +77,39 @@ const ConnectionsIdRoute = ConnectionsIdRouteImport.update({
   path: '/connections/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const JobsIdRunsRunIdRoute = JobsIdRunsRunIdRouteImport.update({
+  id: '/runs/$runId',
+  path: '/runs/$runId',
+  getParentRoute: () => JobsIdRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/connections/$id': typeof ConnectionsIdRoute
   '/connections/new': typeof ConnectionsNewRoute
-  '/jobs/$id': typeof JobsIdRoute
+  '/jobs/$id': typeof JobsIdRouteWithChildren
   '/jobs/new': typeof JobsNewRoute
   '/providers/$id': typeof ProvidersIdRoute
   '/providers/new': typeof ProvidersNewRoute
   '/connections/': typeof ConnectionsIndexRoute
   '/jobs/': typeof JobsIndexRoute
   '/providers/': typeof ProvidersIndexRoute
+  '/jobs/$id/runs/$runId': typeof JobsIdRunsRunIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/connections/$id': typeof ConnectionsIdRoute
   '/connections/new': typeof ConnectionsNewRoute
-  '/jobs/$id': typeof JobsIdRoute
+  '/jobs/$id': typeof JobsIdRouteWithChildren
   '/jobs/new': typeof JobsNewRoute
   '/providers/$id': typeof ProvidersIdRoute
   '/providers/new': typeof ProvidersNewRoute
   '/connections': typeof ConnectionsIndexRoute
   '/jobs': typeof JobsIndexRoute
   '/providers': typeof ProvidersIndexRoute
+  '/jobs/$id/runs/$runId': typeof JobsIdRunsRunIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -109,13 +117,14 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/connections/$id': typeof ConnectionsIdRoute
   '/connections/new': typeof ConnectionsNewRoute
-  '/jobs/$id': typeof JobsIdRoute
+  '/jobs/$id': typeof JobsIdRouteWithChildren
   '/jobs/new': typeof JobsNewRoute
   '/providers/$id': typeof ProvidersIdRoute
   '/providers/new': typeof ProvidersNewRoute
   '/connections/': typeof ConnectionsIndexRoute
   '/jobs/': typeof JobsIndexRoute
   '/providers/': typeof ProvidersIndexRoute
+  '/jobs/$id/runs/$runId': typeof JobsIdRunsRunIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -131,6 +140,7 @@ export interface FileRouteTypes {
     | '/connections/'
     | '/jobs/'
     | '/providers/'
+    | '/jobs/$id/runs/$runId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -144,6 +154,7 @@ export interface FileRouteTypes {
     | '/connections'
     | '/jobs'
     | '/providers'
+    | '/jobs/$id/runs/$runId'
   id:
     | '__root__'
     | '/'
@@ -157,6 +168,7 @@ export interface FileRouteTypes {
     | '/connections/'
     | '/jobs/'
     | '/providers/'
+    | '/jobs/$id/runs/$runId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -164,7 +176,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ConnectionsIdRoute: typeof ConnectionsIdRoute
   ConnectionsNewRoute: typeof ConnectionsNewRoute
-  JobsIdRoute: typeof JobsIdRoute
+  JobsIdRoute: typeof JobsIdRouteWithChildren
   JobsNewRoute: typeof JobsNewRoute
   ProvidersIdRoute: typeof ProvidersIdRoute
   ProvidersNewRoute: typeof ProvidersNewRoute
@@ -252,15 +264,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConnectionsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/jobs/$id/runs/$runId': {
+      id: '/jobs/$id/runs/$runId'
+      path: '/runs/$runId'
+      fullPath: '/jobs/$id/runs/$runId'
+      preLoaderRoute: typeof JobsIdRunsRunIdRouteImport
+      parentRoute: typeof JobsIdRoute
+    }
   }
 }
+
+interface JobsIdRouteChildren {
+  JobsIdRunsRunIdRoute: typeof JobsIdRunsRunIdRoute
+}
+
+const JobsIdRouteChildren: JobsIdRouteChildren = {
+  JobsIdRunsRunIdRoute: JobsIdRunsRunIdRoute,
+}
+
+const JobsIdRouteWithChildren =
+  JobsIdRoute._addFileChildren(JobsIdRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LoginRoute: LoginRoute,
   ConnectionsIdRoute: ConnectionsIdRoute,
   ConnectionsNewRoute: ConnectionsNewRoute,
-  JobsIdRoute: JobsIdRoute,
+  JobsIdRoute: JobsIdRouteWithChildren,
   JobsNewRoute: JobsNewRoute,
   ProvidersIdRoute: ProvidersIdRoute,
   ProvidersNewRoute: ProvidersNewRoute,

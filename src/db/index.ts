@@ -23,3 +23,9 @@ export const db = drizzle(sqlite, { schema })
 // Run pending migrations on startup (idempotent, sync)
 import { runMigrations } from './migrate'
 runMigrations()
+
+// Start the job engine worker loop (idempotent — safe to call multiple times).
+// Skip during tests to avoid side effects.
+if (!process.env.VITEST) {
+  import('#/engine/index').then(({ startEngine }) => startEngine())
+}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, useNavigate, Link } from '@tanstack/react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   getJob,
@@ -8,8 +8,10 @@ import {
 } from '#/functions/jobs.functions'
 import { listConnections } from '#/functions/connections.functions'
 import { listProviders } from '#/functions/providers.functions'
+import { triggerJobFn, listRunsFn } from '#/functions/runs.functions'
 import { DryRunBanner } from '#/components/dry-run-banner'
-import { Loader2, Pencil, Trash2, RefreshCw } from 'lucide-react'
+import { RunStatusBadge } from '#/components/run-status-badge'
+import { Loader2, Pencil, Trash2, RefreshCw, Play } from 'lucide-react'
 
 export const Route = createFileRoute('/jobs/$id')({
   loader: async ({ context, params }) => {
@@ -25,6 +27,10 @@ export const Route = createFileRoute('/jobs/$id')({
       context.queryClient.ensureQueryData({
         queryKey: ['providers'],
         queryFn: () => listProviders(),
+      }),
+      context.queryClient.ensureQueryData({
+        queryKey: ['jobs', params.id, 'runs'],
+        queryFn: () => listRunsFn({ data: { jobId: params.id } }),
       }),
     ])
   },
@@ -55,7 +61,20 @@ function JobDetail() {
     queryFn: () => listProviders(),
   })
 
+  const { data: recentRuns = [] } = useQuery({
+    queryKey: ['jobs', id, 'runs'],
+    queryFn: () => listRunsFn({ data: { jobId: id } }),
+  })
+
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+
+  const triggerMutation = useMutation({
+    mutationFn: () => triggerJobFn({ data: { jobId: id } }),
+    onSuccess: async (run) => {
+      await queryClient.invalidateQueries({ queryKey: ['jobs', id, 'runs'] })
+      navigate({ to: '/jobs/$id/runs/$runId', params: { id, runId: run.id } })
+    },
+  })
 
   const dryRunMutation = useMutation({
     mutationFn: () => dryRunJobFn({ data: { id } }),
@@ -121,6 +140,20 @@ function JobDetail() {
           title="Delete job"
         >
           <Trash2 className="h-4 w-4" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => triggerMutation.mutate()}
+          disabled={triggerMutation.isPending}
+          className="ml-auto flex items-center gap-2 rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+        >
+          {triggerMutation.isPending ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Play className="h-4 w-4" />
+          )}
+          Run Now
         </button>
       </div>
 
@@ -257,6 +290,64 @@ function JobDetail() {
         <div className="mt-4">
           <DryRunBanner result={dryRunResult ?? null} />
         </div>
+      </div>
+
+      {/* Recent Runs */}
+      <div className="mt-8">
+        <h3 className="text-lg font-semibold">Recent Runs</h3>
+        {recentRuns.length === 0 ? (
+          <p className="mt-2 text-sm text-gray-500">
+            No runs yet. Click "Run Now" to trigger a manual run.
+          </p>
+        ) : (
+          <div className="mt-2 overflow-x-auto rounded border border-gray-200">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-gray-200 bg-gray-50">
+                  <th className="px-3 py-2 font-medium text-gray-700">
+                    Status
+                  </th>
+                  <th className="px-3 py-2 font-medium text-gray-700">
+                    Trigger
+                  </th>
+                  <th className="px-3 py-2 font-medium text-gray-700">
+                    Sent
+                  </th>
+                  <th className="px-3 py-2 font-medium text-gray-700">
+                    Failed
+                  </th>
+                  <th className="px-3 py-2 font-medium text-gray-700">
+                    Created
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {recentRuns.slice(0, 10).map((run) => (
+                  <tr key={run.id} className="border-b border-gray-100">
+                    <td className="px-3 py-2">
+                      <Link
+                        to="/jobs/$id/runs/$runId"
+                        params={{ id, runId: run.id }}
+                        className="hover:underline"
+                      >
+                        <RunStatusBadge
+                          status={run.status}
+                          sendFailed={run.sendFailed}
+                        />
+                      </Link>
+                    </td>
+                    <td className="px-3 py-2 capitalize">{run.trigger}</td>
+                    <td className="px-3 py-2">{run.sendSucceeded}</td>
+                    <td className="px-3 py-2">{run.sendFailed}</td>
+                    <td className="px-3 py-2 text-gray-500">
+                      {new Date(run.createdAt).toLocaleString()}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Delete confirmation */}
