@@ -16,8 +16,8 @@ export class KnockProvider implements SendProvider {
   private serviceToken: string
 
   constructor(private config: KnockConfig) {
-    this.client = new Knock({ apiKey: config.apiKey })
-    this.serviceToken = config.serviceToken
+    this.client = new Knock({ apiKey: config.apiKey.trim() })
+    this.serviceToken = config.serviceToken.trim()
   }
 
   /**
@@ -38,9 +38,13 @@ export class KnockProvider implements SendProvider {
       )
       if (!res.ok) {
         const body = await res.text().catch(() => '')
+        const hint =
+          res.status === 400
+            ? ' Check that you pasted the service token (starts with knock_st_), not the API key.'
+            : ''
         return {
           success: false,
-          error: `Service token failed (${res.status}): ${body || res.statusText}`,
+          error: `Service token failed (${res.status}): ${body || res.statusText}.${hint}`,
           latencyMs: Math.round(performance.now() - start),
         }
       }

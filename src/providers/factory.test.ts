@@ -13,7 +13,7 @@ describe('createProvider factory', () => {
   it('returns a KnockProvider for type "knock"', () => {
     const provider = createProvider('knock', {
       apiKey: 'sk_test_123',
-      serviceToken: 'knock_st_test_456',
+      serviceToken: 'knock_st_test456',
     })
     expect(provider).toBeInstanceOf(KnockProvider)
   })
@@ -44,9 +44,21 @@ describe('createProvider factory', () => {
     ).toThrow()
   })
 
+  it('throws for knock with wrong apiKey prefix', () => {
+    expect(() =>
+      createProvider('knock', { apiKey: 'knock_st_wrong', serviceToken: 'knock_st_test' }),
+    ).toThrow()
+  })
+
   it('throws for knock with missing serviceToken', () => {
     expect(() =>
-      createProvider('knock', { apiKey: 'sk_test' }),
+      createProvider('knock', { apiKey: 'sk_test_abc' }),
+    ).toThrow()
+  })
+
+  it('throws for knock with wrong serviceToken prefix', () => {
+    expect(() =>
+      createProvider('knock', { apiKey: 'sk_test_abc', serviceToken: 'sk_test_wrong' }),
     ).toThrow()
   })
 
