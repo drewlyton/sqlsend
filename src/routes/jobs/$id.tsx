@@ -6,11 +6,10 @@ import {
   dryRunJobFn,
   deleteJobFn,
 } from '#/functions/jobs.functions'
-import type { SerializableDryRunResult } from '#/functions/jobs.functions'
 import { listConnections } from '#/functions/connections.functions'
 import { listProviders } from '#/functions/providers.functions'
-import { ResultsTable } from '#/components/results-table'
-import { Loader2, Pencil, Trash2, RefreshCw, CheckCircle, XCircle, AlertTriangle } from 'lucide-react'
+import { DryRunBanner } from '#/components/dry-run-banner'
+import { Loader2, Pencil, Trash2, RefreshCw } from 'lucide-react'
 
 export const Route = createFileRoute('/jobs/$id')({
   loader: async ({ context, params }) => {
@@ -31,84 +30,6 @@ export const Route = createFileRoute('/jobs/$id')({
   },
   component: JobDetail,
 })
-
-// ---------------------------------------------------------------------------
-// Dry-run result display
-// ---------------------------------------------------------------------------
-
-function DryRunStatus({ result }: { result: SerializableDryRunResult }) {
-  if (result.error) {
-    return (
-      <div className="rounded border border-red-200 bg-red-50 px-4 py-3">
-        <div className="flex items-center gap-2 text-sm font-medium text-red-700">
-          <XCircle className="h-4 w-4" />
-          Dry-run error
-        </div>
-        <p className="mt-1 text-sm text-red-600">{result.error}</p>
-      </div>
-    )
-  }
-
-  const hasUnmapped = result.unmappedColumns.length > 0
-
-  return (
-    <div className="space-y-3">
-      {/* Status banner */}
-      {result.valid ? (
-        <div className="rounded border border-green-200 bg-green-50 px-4 py-3">
-          <div className="flex items-center gap-2 text-sm font-medium text-green-700">
-            <CheckCircle className="h-4 w-4" />
-            All variables mapped. Ready to send.
-          </div>
-        </div>
-      ) : (
-        <div className="rounded border border-red-200 bg-red-50 px-4 py-3">
-          <div className="flex items-center gap-2 text-sm font-medium text-red-700">
-            <XCircle className="h-4 w-4" />
-            Missing variables:{' '}
-            <span className="font-mono">
-              {result.missingVariables.join(', ')}
-            </span>
-          </div>
-          <p className="mt-1 text-sm text-red-600">
-            These template variables have no mapped query column.
-          </p>
-        </div>
-      )}
-
-      {/* Unmapped columns warning */}
-      {hasUnmapped && (
-        <div className="rounded border border-yellow-200 bg-yellow-50 px-4 py-3">
-          <div className="flex items-center gap-2 text-sm font-medium text-yellow-700">
-            <AlertTriangle className="h-4 w-4" />
-            Unmapped columns:{' '}
-            <span className="font-mono">
-              {result.unmappedColumns.join(', ')}
-            </span>
-          </div>
-          <p className="mt-1 text-sm text-yellow-600">
-            These query columns are not used by the template (informational).
-          </p>
-        </div>
-      )}
-
-      {/* Sample rows */}
-      {result.sampleRows.length > 0 && result.queryColumns.length > 0 && (
-        <div>
-          <h4 className="text-sm font-medium text-gray-700">
-            Sample rows ({result.rowCount} total)
-          </h4>
-          <div className="mt-2">
-            <ResultsTable
-              columns={result.queryColumns}
-              rows={result.sampleRows}
-            />
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
 
 // ---------------------------------------------------------------------------
 // Main component
@@ -334,13 +255,7 @@ function JobDetail() {
         )}
 
         <div className="mt-4">
-          {dryRunResult ? (
-            <DryRunStatus result={dryRunResult} />
-          ) : (
-            <p className="text-sm text-gray-500">
-              No dry-run result available. Click "Re-run" to validate.
-            </p>
-          )}
+          <DryRunBanner result={dryRunResult ?? null} />
         </div>
       </div>
 
