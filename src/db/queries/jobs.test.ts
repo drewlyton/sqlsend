@@ -30,6 +30,7 @@ function createTestDb() {
       max_retries INTEGER DEFAULT 3 NOT NULL,
       max_rows INTEGER DEFAULT 10000 NOT NULL,
       timeout_seconds INTEGER DEFAULT 3600 NOT NULL,
+      last_dry_run_result TEXT,
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL,
       deleted_at INTEGER

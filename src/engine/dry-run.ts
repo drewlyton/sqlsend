@@ -1,14 +1,54 @@
 import { getConnectionById } from '#/db/queries/connections'
 import { getJobById } from '#/db/queries/jobs'
 import { getProviderById } from '#/db/queries/providers'
-import { createConnector } from '#/connectors/factory'
-import { createProvider } from '#/providers/factory'
+import { createConnector as defaultCreateConnector } from '#/connectors/factory'
+import { createProvider as defaultCreateProvider } from '#/providers/factory'
 import { isDevMode } from '#/lib/env'
-import type { ColumnSchema } from '#/connectors/types'
-import type { TemplateVariable } from '#/providers/types'
+import type { ColumnSchema, WarehouseConnector } from '#/connectors/types'
+import type { TemplateVariable, SendProvider } from '#/providers/types'
 import type { ProviderType } from '#/providers/types'
 import type { ConnectionType } from '#/connectors/types'
+import type { Job } from '#/db/queries/jobs'
+import type { Connection } from '#/db/queries/connections'
+import type { Provider } from '#/db/queries/providers'
 import type { DryRunResult } from './types'
+
+// ---------------------------------------------------------------------------
+// Dependency injection types
+// ---------------------------------------------------------------------------
+
+/**
+ * Injectable dependencies for dryRun(). Defaults to the real implementations
+ * when not provided — zero breaking changes for production callers.
+ */
+export type DryRunDeps = {
+  /** Resolve a job by ID. */
+  getJobById: (id: string) => Job | null
+  /** Resolve a connection by ID. */
+  getConnectionById: (id: string) => Connection | null
+  /** Resolve a provider by ID. */
+  getProviderById: (id: string) => Provider | null
+  /** Create a warehouse connector. */
+  createConnector: (
+    type: ConnectionType,
+    config: Record<string, unknown>,
+    devMode: boolean,
+  ) => WarehouseConnector
+  /** Create a send provider. */
+  createProvider: (
+    type: ProviderType,
+    config: Record<string, unknown>,
+  ) => SendProvider
+}
+
+/** Default dependencies wired to the real implementations. */
+const defaultDeps: DryRunDeps = {
+  getJobById,
+  getConnectionById,
+  getProviderById,
+  createConnector: defaultCreateConnector,
+  createProvider: defaultCreateProvider,
+}
 
 // ---------------------------------------------------------------------------
 // Pure validation logic (exported for unit testing)
@@ -64,28 +104,36 @@ export function validateColumnMapping(
  * 5. Compare query columns (after mapping) against required variables
  * 6. Execute query with LIMIT 5 for sample rows
  * 7. Return DryRunResult
+ *
+ * @param deps — optional dependency overrides for testing. Defaults to
+ *               real DB queries and factory functions.
  */
-export async function dryRun(jobId: string): Promise<DryRunResult> {
+export async function dryRun(
+  jobId: string,
+  deps: Partial<DryRunDeps> = {},
+): Promise<DryRunResult> {
+  const d = { ...defaultDeps, ...deps }
+
   // 1. Load job
-  const job = getJobById(jobId)
+  const job = d.getJobById(jobId)
   if (!job) {
     return errorResult(`Job not found: ${jobId}`)
   }
 
   // 2. Load connection and provider
-  const connection = getConnectionById(job.connectionId)
+  const connection = d.getConnectionById(job.connectionId)
   if (!connection) {
     return errorResult(`Connection not found: ${job.connectionId}`)
   }
 
-  const provider = getProviderById(job.providerId)
+  const provider = d.getProviderById(job.providerId)
   if (!provider) {
     return errorResult(`Provider not found: ${job.providerId}`)
   }
 
   try {
     // 3. Create warehouse connector and get query schema (dry-run — free)
-    const connector = createConnector(
+    const connector = d.createConnector(
       connection.type as ConnectionType,
       connection.config,
       isDevMode,
@@ -94,7 +142,7 @@ export async function dryRun(jobId: string): Promise<DryRunResult> {
 
     // 4. Get template variables — try the provider API first, fall back to
     //    the user-declared variables from the job config.
-    const sendProvider = createProvider(
+    const sendProvider = d.createProvider(
       provider.type as ProviderType,
       provider.config,
     )

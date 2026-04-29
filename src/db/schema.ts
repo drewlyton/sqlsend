@@ -68,6 +68,7 @@ export const jobs = sqliteTable('jobs', {
   maxRetries: integer('max_retries').notNull().default(3),
   maxRows: integer('max_rows').notNull().default(10000),
   timeoutSeconds: integer('timeout_seconds').notNull().default(3600),
+  lastDryRunResult: text('last_dry_run_result'), // JSON: DryRunResult | null
   createdAt: integer('created_at', { mode: 'timestamp_ms' })
     .notNull()
     .$defaultFn(() => new Date()),

@@ -3,6 +3,7 @@ import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import { db } from '../index'
 import { jobs, type JobSelect } from '../schema'
 import type * as schema from '../schema'
+import type { DryRunResult } from '#/engine/types'
 
 // ---------------------------------------------------------------------------
 // Domain types
@@ -23,6 +24,7 @@ export type Job = {
   maxRetries: number
   maxRows: number
   timeoutSeconds: number
+  lastDryRunResult: DryRunResult | null
   createdAt: Date
   updatedAt: Date
   deletedAt: Date | null
@@ -66,6 +68,9 @@ function toJob(row: JobSelect): Job {
     maxRetries: row.maxRetries,
     maxRows: row.maxRows,
     timeoutSeconds: row.timeoutSeconds,
+    lastDryRunResult: row.lastDryRunResult
+      ? (JSON.parse(row.lastDryRunResult) as DryRunResult)
+      : null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     deletedAt: row.deletedAt,
@@ -184,6 +189,27 @@ export function createJobQueries(database: DB) {
         .where(eq(jobs.id, id))
         .run()
     },
+
+    /**
+     * Save a dry-run result to a job. Called after dryRun() completes.
+     */
+    updateJobDryRunResult(id: string, result: DryRunResult): Job {
+      const rows = database
+        .update(jobs)
+        .set({
+          lastDryRunResult: JSON.stringify(result),
+          updatedAt: new Date(),
+        })
+        .where(eq(jobs.id, id))
+        .returning()
+        .all()
+
+      if (rows.length === 0) {
+        throw new Error(`Job not found: ${id}`)
+      }
+
+      return toJob(rows[0]!)
+    },
   }
 }
 
@@ -198,3 +224,4 @@ export const getJobById = queries.getJobById
 export const getAllJobs = queries.getAllJobs
 export const updateJob = queries.updateJob
 export const deleteJob = queries.deleteJob
+export const updateJobDryRunResult = queries.updateJobDryRunResult

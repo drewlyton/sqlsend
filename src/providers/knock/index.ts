@@ -12,14 +12,14 @@ export class KnockProvider implements SendProvider {
   private client: Knock
 
   constructor(private config: KnockConfig) {
-    this.client = new Knock({ key: config.apiKey })
+    this.client = new Knock({ apiKey: config.apiKey })
   }
 
   async testConnection(): Promise<TestResult> {
     const start = performance.now()
     try {
       // List workflows with a small page size to verify the API key works.
-      await this.client.workflows.list({ pageSize: 1 })
+      await this.client.users.list({ page_size: 1 })
       return {
         success: true,
         latencyMs: Math.round(performance.now() - start),

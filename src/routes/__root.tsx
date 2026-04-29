@@ -119,6 +119,24 @@ function RootComponent() {
           >
             Connections
           </Link>
+          <Link
+            to="/providers"
+            className="rounded px-2 py-1.5 hover:bg-gray-200"
+            activeProps={{
+              className: 'rounded px-2 py-1.5 bg-gray-200 font-medium',
+            }}
+          >
+            Providers
+          </Link>
+          <Link
+            to="/jobs"
+            className="rounded px-2 py-1.5 hover:bg-gray-200"
+            activeProps={{
+              className: 'rounded px-2 py-1.5 bg-gray-200 font-medium',
+            }}
+          >
+            Jobs
+          </Link>
         </nav>
       </aside>
 

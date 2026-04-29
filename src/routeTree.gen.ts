@@ -11,7 +11,13 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ProvidersIndexRouteImport } from './routes/providers/index'
+import { Route as JobsIndexRouteImport } from './routes/jobs/index'
 import { Route as ConnectionsIndexRouteImport } from './routes/connections/index'
+import { Route as ProvidersNewRouteImport } from './routes/providers/new'
+import { Route as ProvidersIdRouteImport } from './routes/providers/$id'
+import { Route as JobsNewRouteImport } from './routes/jobs/new'
+import { Route as JobsIdRouteImport } from './routes/jobs/$id'
 import { Route as ConnectionsNewRouteImport } from './routes/connections/new'
 import { Route as ConnectionsIdRouteImport } from './routes/connections/$id'
 
@@ -25,9 +31,39 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProvidersIndexRoute = ProvidersIndexRouteImport.update({
+  id: '/providers/',
+  path: '/providers/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JobsIndexRoute = JobsIndexRouteImport.update({
+  id: '/jobs/',
+  path: '/jobs/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ConnectionsIndexRoute = ConnectionsIndexRouteImport.update({
   id: '/connections/',
   path: '/connections/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProvidersNewRoute = ProvidersNewRouteImport.update({
+  id: '/providers/new',
+  path: '/providers/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProvidersIdRoute = ProvidersIdRouteImport.update({
+  id: '/providers/$id',
+  path: '/providers/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JobsNewRoute = JobsNewRouteImport.update({
+  id: '/jobs/new',
+  path: '/jobs/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JobsIdRoute = JobsIdRouteImport.update({
+  id: '/jobs/$id',
+  path: '/jobs/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConnectionsNewRoute = ConnectionsNewRouteImport.update({
@@ -46,14 +82,26 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/connections/$id': typeof ConnectionsIdRoute
   '/connections/new': typeof ConnectionsNewRoute
+  '/jobs/$id': typeof JobsIdRoute
+  '/jobs/new': typeof JobsNewRoute
+  '/providers/$id': typeof ProvidersIdRoute
+  '/providers/new': typeof ProvidersNewRoute
   '/connections/': typeof ConnectionsIndexRoute
+  '/jobs/': typeof JobsIndexRoute
+  '/providers/': typeof ProvidersIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/connections/$id': typeof ConnectionsIdRoute
   '/connections/new': typeof ConnectionsNewRoute
+  '/jobs/$id': typeof JobsIdRoute
+  '/jobs/new': typeof JobsNewRoute
+  '/providers/$id': typeof ProvidersIdRoute
+  '/providers/new': typeof ProvidersNewRoute
   '/connections': typeof ConnectionsIndexRoute
+  '/jobs': typeof JobsIndexRoute
+  '/providers': typeof ProvidersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -61,7 +109,13 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/connections/$id': typeof ConnectionsIdRoute
   '/connections/new': typeof ConnectionsNewRoute
+  '/jobs/$id': typeof JobsIdRoute
+  '/jobs/new': typeof JobsNewRoute
+  '/providers/$id': typeof ProvidersIdRoute
+  '/providers/new': typeof ProvidersNewRoute
   '/connections/': typeof ConnectionsIndexRoute
+  '/jobs/': typeof JobsIndexRoute
+  '/providers/': typeof ProvidersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -70,16 +124,39 @@ export interface FileRouteTypes {
     | '/login'
     | '/connections/$id'
     | '/connections/new'
+    | '/jobs/$id'
+    | '/jobs/new'
+    | '/providers/$id'
+    | '/providers/new'
     | '/connections/'
+    | '/jobs/'
+    | '/providers/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/connections/$id' | '/connections/new' | '/connections'
+  to:
+    | '/'
+    | '/login'
+    | '/connections/$id'
+    | '/connections/new'
+    | '/jobs/$id'
+    | '/jobs/new'
+    | '/providers/$id'
+    | '/providers/new'
+    | '/connections'
+    | '/jobs'
+    | '/providers'
   id:
     | '__root__'
     | '/'
     | '/login'
     | '/connections/$id'
     | '/connections/new'
+    | '/jobs/$id'
+    | '/jobs/new'
+    | '/providers/$id'
+    | '/providers/new'
     | '/connections/'
+    | '/jobs/'
+    | '/providers/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -87,7 +164,13 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ConnectionsIdRoute: typeof ConnectionsIdRoute
   ConnectionsNewRoute: typeof ConnectionsNewRoute
+  JobsIdRoute: typeof JobsIdRoute
+  JobsNewRoute: typeof JobsNewRoute
+  ProvidersIdRoute: typeof ProvidersIdRoute
+  ProvidersNewRoute: typeof ProvidersNewRoute
   ConnectionsIndexRoute: typeof ConnectionsIndexRoute
+  JobsIndexRoute: typeof JobsIndexRoute
+  ProvidersIndexRoute: typeof ProvidersIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -106,11 +189,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/providers/': {
+      id: '/providers/'
+      path: '/providers'
+      fullPath: '/providers/'
+      preLoaderRoute: typeof ProvidersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/jobs/': {
+      id: '/jobs/'
+      path: '/jobs'
+      fullPath: '/jobs/'
+      preLoaderRoute: typeof JobsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/connections/': {
       id: '/connections/'
       path: '/connections'
       fullPath: '/connections/'
       preLoaderRoute: typeof ConnectionsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/providers/new': {
+      id: '/providers/new'
+      path: '/providers/new'
+      fullPath: '/providers/new'
+      preLoaderRoute: typeof ProvidersNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/providers/$id': {
+      id: '/providers/$id'
+      path: '/providers/$id'
+      fullPath: '/providers/$id'
+      preLoaderRoute: typeof ProvidersIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/jobs/new': {
+      id: '/jobs/new'
+      path: '/jobs/new'
+      fullPath: '/jobs/new'
+      preLoaderRoute: typeof JobsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/jobs/$id': {
+      id: '/jobs/$id'
+      path: '/jobs/$id'
+      fullPath: '/jobs/$id'
+      preLoaderRoute: typeof JobsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/connections/new': {
@@ -135,7 +260,13 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ConnectionsIdRoute: ConnectionsIdRoute,
   ConnectionsNewRoute: ConnectionsNewRoute,
+  JobsIdRoute: JobsIdRoute,
+  JobsNewRoute: JobsNewRoute,
+  ProvidersIdRoute: ProvidersIdRoute,
+  ProvidersNewRoute: ProvidersNewRoute,
   ConnectionsIndexRoute: ConnectionsIndexRoute,
+  JobsIndexRoute: JobsIndexRoute,
+  ProvidersIndexRoute: ProvidersIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

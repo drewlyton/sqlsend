@@ -1,0 +1,1 @@
+ALTER TABLE `jobs` ADD `last_dry_run_result` text;

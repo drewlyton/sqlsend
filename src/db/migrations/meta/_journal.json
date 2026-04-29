@@ -15,6 +15,13 @@
       "when": 1777403539569,
       "tag": "0001_fine_microbe",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1777500000000,
+      "tag": "0002_add_dry_run_result",
+      "breakpoints": true
     }
   ]
 }
