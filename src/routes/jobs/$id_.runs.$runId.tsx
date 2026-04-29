@@ -17,7 +17,7 @@ import {
   ChevronRight,
 } from 'lucide-react'
 
-export const Route = createFileRoute('/jobs/$id/runs/$runId')({
+export const Route = createFileRoute('/jobs/$id_/runs/$runId')({
   loader: async ({ context, params }) => {
     await context.queryClient.ensureQueryData({
       queryKey: ['jobs', params.id, 'runs', params.runId],

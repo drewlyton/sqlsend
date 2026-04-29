@@ -127,7 +127,9 @@ function JobDetail() {
         </span>
         <button
           type="button"
-          onClick={() => navigate({ to: '/jobs/new' })}
+          onClick={() =>
+            navigate({ to: '/jobs/$id/edit', params: { id } })
+          }
           className="rounded p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
           title="Edit job"
         >

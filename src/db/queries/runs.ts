@@ -1,4 +1,4 @@
-import { eq, desc, sql } from 'drizzle-orm'
+import { eq, and, desc, sql } from 'drizzle-orm'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import { db } from '../index'
 import { runs, runResultFiles, jobs, type RunSelect } from '../schema'
@@ -115,23 +115,31 @@ export function createRunQueries(database: DB) {
     claimPendingRuns(limit: number): Run[] {
       const now = new Date()
 
-      // SQLite doesn't support UPDATE ... LIMIT natively in Drizzle,
-      // so we use a raw SQL subquery for atomicity.
-      const result = database.all<RunSelect>(
+      // Step 1: Atomically claim pending runs via raw SQL.
+      // We avoid RETURNING * here because raw SQL returns snake_case
+      // column names, bypassing Drizzle's camelCase mapping.
+      database.run(
         sql`UPDATE ${runs}
-            SET ${runs.status} = 'running',
-                ${runs.startedAt} = ${now.getTime()},
-                ${runs.updatedAt} = ${now.getTime()}
-            WHERE ${runs.id} IN (
-              SELECT ${runs.id} FROM ${runs}
-              WHERE ${runs.status} = 'pending'
-              ORDER BY ${runs.createdAt} ASC
+            SET status = 'running',
+                started_at = ${now.getTime()},
+                updated_at = ${now.getTime()}
+            WHERE id IN (
+              SELECT id FROM ${runs}
+              WHERE status = 'pending'
+              ORDER BY created_at ASC
               LIMIT ${limit}
-            )
-            RETURNING *`,
+            )`,
       )
 
-      return result.map(toRun)
+      // Step 2: Read back via Drizzle ORM for proper column mapping.
+      // Safe because better-sqlite3 is synchronous / single-threaded.
+      const rows = database
+        .select()
+        .from(runs)
+        .where(and(eq(runs.status, 'running'), eq(runs.startedAt, now)))
+        .all()
+
+      return rows.map(toRun)
     },
 
     /**
