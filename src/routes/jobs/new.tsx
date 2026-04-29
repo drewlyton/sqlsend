@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { listConnections, previewQuery } from '#/functions/connections.functions'
@@ -6,12 +6,13 @@ import type { QueryPreviewResult } from '#/functions/connections.functions'
 import {
   listProviders,
   getTemplateVariablesFn,
+  getRecipientColumnsFn,
 } from '#/functions/providers.functions'
 import { createJobFn } from '#/functions/jobs.functions'
 import type { SerializableJobWithDryRun } from '#/functions/jobs.functions'
 import { ResultsTable } from '#/components/results-table'
 import { formatBytes } from '#/lib/format'
-import { Loader2, Plus, X } from 'lucide-react'
+import { Loader2, RefreshCw, CheckCircle, XCircle } from 'lucide-react'
 import type { ColumnSchema } from '#/connectors/types'
 
 export const Route = createFileRoute('/jobs/new')({
@@ -53,10 +54,32 @@ function NewJob() {
   const [connectionId, setConnectionId] = useState('')
   const [sql, setSql] = useState('')
 
+  // Auto-select if only one connection exists
+  useEffect(() => {
+    if (connections.length === 1 && !connectionId) {
+      setConnectionId(connections[0]!.id)
+    }
+  }, [connections, connectionId])
+
   const preview = useMutation({
     mutationFn: (query: string) =>
       previewQuery({ data: { connectionId, sql: query } }),
   })
+
+  // Auto-preview SQL on a 1s debounce when connection + SQL are filled
+  useEffect(() => {
+    if (!connectionId || !sql.trim()) {
+      preview.reset()
+      return
+    }
+
+    const timeout = setTimeout(() => {
+      preview.mutate(sql)
+    }, 1000)
+
+    return () => clearTimeout(timeout)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connectionId, sql])
 
   const previewData = preview.data as QueryPreviewResult | undefined
   const previewColumns: ColumnSchema[] =
@@ -65,6 +88,28 @@ function NewJob() {
   // --- Section 2: Provider + Template ---
   const [providerId, setProviderId] = useState('')
   const [templateId, setTemplateId] = useState('')
+
+  // Auto-select if only one provider exists
+  useEffect(() => {
+    if (providers.length === 1 && !providerId) {
+      setProviderId(providers[0]!.id)
+    }
+  }, [providers, providerId])
+
+  // Fetch recipient columns when provider changes
+  const [recipientColumns, setRecipientColumns] = useState<string[]>([])
+
+  useEffect(() => {
+    if (!providerId) {
+      setRecipientColumns([])
+      return
+    }
+    getRecipientColumnsFn({ data: { providerId } }).then((cols) => {
+      setRecipientColumns(cols.map((c) => c.name))
+    }).catch(() => {
+      setRecipientColumns([])
+    })
+  }, [providerId])
 
   const templateVarsMutation = useMutation({
     mutationFn: ({
@@ -76,50 +121,52 @@ function NewJob() {
     }) => getTemplateVariablesFn({ data: { providerId: pId, templateId: tId } }),
     onSuccess: (vars) => {
       if (vars && vars.length > 0) {
-        // Pre-fill required variables from the provider
-        setRequiredVariables(vars.map((v) => v.name))
+        setTemplateVariables(vars.map((v) => v.name))
+      } else {
+        setTemplateVariables([])
       }
     },
   })
 
-  function handleFetchTemplateVars() {
-    if (providerId && templateId) {
+  // Auto-fetch template variables on a 500ms debounce when both
+  // provider and template ID are filled in.
+  useEffect(() => {
+    if (!providerId || !templateId.trim()) {
+      templateVarsMutation.reset()
+      setTemplateVariables([])
+      return
+    }
+
+    const timeout = setTimeout(() => {
       templateVarsMutation.mutate({ pId: providerId, tId: templateId })
-    }
-  }
+    }, 500)
 
-  // --- Section 3: Required Variables ---
-  const [requiredVariables, setRequiredVariables] = useState<string[]>([])
-  const [newVarName, setNewVarName] = useState('')
+    return () => clearTimeout(timeout)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [providerId, templateId])
 
-  function addVariable() {
-    const name = newVarName.trim()
-    if (name && !requiredVariables.includes(name)) {
-      setRequiredVariables((prev) => [...prev, name])
-      setNewVarName('')
-    }
-  }
+  // --- Required columns: recipient columns + template variables (flat list) ---
+  const [templateVariables, setTemplateVariables] = useState<string[]>([])
 
-  function removeVariable(name: string) {
-    setRequiredVariables((prev) => prev.filter((v) => v !== name))
-    // Also remove from column mapping
-    setColumnMapping((prev) => {
-      const next = { ...prev }
-      for (const [col, variable] of Object.entries(next)) {
-        if (variable === name) delete next[col]
+  // Merge recipient columns and template variables into a single deduplicated list
+  const requiredVariables = useMemo(() => {
+    const seen = new Set<string>()
+    const result: string[] = []
+    for (const name of [...recipientColumns, ...templateVariables]) {
+      if (!seen.has(name)) {
+        seen.add(name)
+        result.push(name)
       }
-      return next
-    })
-  }
+    }
+    return result
+  }, [recipientColumns, templateVariables])
 
-  // --- Section 4: Column Mapping ---
-  const [columnMapping, setColumnMapping] = useState<Record<string, string>>({})
-
-  // Auto-suggest: when preview columns or variables change, pre-fill matches
-  const autoSuggestedMapping = useMemo(() => {
+  // Auto-mapping: for each required variable, find a query column that
+  // matches by name (case-insensitive). The user fixes mismatches by
+  // adjusting their SQL query, not by fiddling with dropdowns.
+  const columnMapping = useMemo(() => {
     const mapping: Record<string, string> = {}
     for (const variable of requiredVariables) {
-      // Find a query column that matches by name (case-insensitive)
       const match = previewColumns.find(
         (col) => col.name.toLowerCase() === variable.toLowerCase(),
       )
@@ -130,25 +177,7 @@ function NewJob() {
     return mapping
   }, [requiredVariables, previewColumns])
 
-  // Merge auto-suggested with manual overrides
-  const effectiveMapping = { ...autoSuggestedMapping, ...columnMapping }
-
-  function setMappingForVariable(variable: string, columnName: string) {
-    setColumnMapping((prev) => {
-      const next = { ...prev }
-      // Remove any existing mapping to this variable
-      for (const [col, v] of Object.entries(next)) {
-        if (v === variable) delete next[col]
-      }
-      // Set the new mapping
-      if (columnName) {
-        next[columnName] = variable
-      }
-      return next
-    })
-  }
-
-  // --- Section 5: Name + Schedule ---
+  // --- Section 4: Name + Schedule ---
   const [jobName, setJobName] = useState('')
   const [schedule, setSchedule] = useState('')
 
@@ -162,7 +191,7 @@ function NewJob() {
           providerId,
           sql: sql.trim(),
           templateId: templateId.trim(),
-          columnMapping: effectiveMapping,
+          columnMapping,
           requiredVariables,
           schedule: schedule.trim() || null,
         },
@@ -184,15 +213,9 @@ function NewJob() {
     <div className="mx-auto max-w-3xl">
       <h2 className="text-2xl font-bold">New Job</h2>
 
-      <div className="mt-8 space-y-10">
-        {/* =============================================================== */}
-        {/* Section 1: Connection + SQL */}
-        {/* =============================================================== */}
-        <section>
-          <h3 className="text-lg font-semibold">1. Connection & SQL</h3>
-
-          <div className="mt-4 space-y-4">
-            {/* Connection dropdown */}
+      <div className="mt-8 space-y-6">
+        {/* Connection + SQL */}
+        <div className="space-y-4">
             <div>
               <label
                 htmlFor="connection"
@@ -233,22 +256,13 @@ function NewJob() {
               />
             </div>
 
-            {/* Preview button */}
-            <button
-              type="button"
-              onClick={() => preview.mutate(sql)}
-              disabled={
-                !connectionId || sql.trim() === '' || preview.isPending
-              }
-              className="flex items-center gap-2 rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {preview.isPending && (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              )}
-              Preview
-            </button>
-
-            {/* Preview error */}
+            {/* Preview status */}
+            {preview.isPending && (
+              <span className="flex items-center gap-1.5 text-xs text-gray-500">
+                <Loader2 className="h-3 w-3 animate-spin" />
+                Running preview...
+              </span>
+            )}
             {preview.isError && (
               <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                 {preview.error instanceof Error
@@ -265,10 +279,21 @@ function NewJob() {
             {/* Preview results */}
             {previewData && 'columns' in previewData && (
               <div className="space-y-3">
-                <div className="text-xs text-gray-500">
-                  {previewData.rowCount} rows, {previewData.durationMs}ms
-                  {previewData.bytesProcessed !== undefined &&
-                    `, ${formatBytes(previewData.bytesProcessed)} scanned`}
+                <div className="flex items-center gap-2 text-xs text-gray-500">
+                  <span>
+                    {previewData.rowCount} rows, {previewData.durationMs}ms
+                    {previewData.bytesProcessed !== undefined &&
+                      `, ${formatBytes(previewData.bytesProcessed)} scanned`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => preview.mutate(sql)}
+                    disabled={!connectionId || !sql.trim() || preview.isPending}
+                    className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-50"
+                    title="Re-run preview"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  </button>
                 </div>
                 <ResultsTable
                   columns={previewData.columns}
@@ -276,16 +301,12 @@ function NewJob() {
                 />
               </div>
             )}
-          </div>
-        </section>
+        </div>
 
-        {/* =============================================================== */}
-        {/* Section 2: Provider + Template */}
-        {/* =============================================================== */}
-        <section>
-          <h3 className="text-lg font-semibold">2. Provider & Template</h3>
+        <hr className="border-gray-200" />
 
-          <div className="mt-4 space-y-4">
+        {/* Provider + Template */}
+        <div className="space-y-4">
             {/* Provider dropdown */}
             <div>
               <label
@@ -317,37 +338,19 @@ function NewJob() {
               >
                 Template / Workflow ID <span className="text-red-500">*</span>
               </label>
-              <div className="mt-1 flex gap-2">
-                <input
-                  id="templateId"
-                  type="text"
-                  value={templateId}
-                  onChange={(e) => setTemplateId(e.target.value)}
-                  placeholder="e.g. trial-expiring-reminder"
-                  className="block flex-1 rounded border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={handleFetchTemplateVars}
-                  disabled={
-                    !providerId ||
-                    !templateId.trim() ||
-                    templateVarsMutation.isPending
-                  }
-                  className="flex items-center gap-2 rounded border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {templateVarsMutation.isPending && (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  )}
-                  Fetch Variables
-                </button>
-              </div>
-              {templateVarsMutation.isSuccess && (
-                <p className="mt-1 text-xs text-gray-500">
-                  {templateVarsMutation.data === null
-                    ? 'No trigger data schema configured on this workflow. Add variables manually below.'
-                    : `Found ${templateVarsMutation.data.length} variable(s).`}
-                </p>
+              <input
+                id="templateId"
+                type="text"
+                value={templateId}
+                onChange={(e) => setTemplateId(e.target.value)}
+                placeholder="e.g. trial-expiring-reminder"
+                className="mt-1 block w-full rounded border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
+              />
+              {templateVarsMutation.isPending && (
+                <span className="mt-1 flex items-center gap-1.5 text-xs text-gray-500">
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  Fetching variables...
+                </span>
               )}
               {templateVarsMutation.isError && (
                 <p className="mt-1 text-xs text-red-600">
@@ -355,140 +358,93 @@ function NewJob() {
                   {templateVarsMutation.error instanceof Error
                     ? templateVarsMutation.error.message
                     : 'Unknown error'}
-                  . Add variables manually below.
                 </p>
               )}
             </div>
-          </div>
-        </section>
 
-        {/* =============================================================== */}
-        {/* Section 3: Required Variables */}
-        {/* =============================================================== */}
-        <section>
-          <h3 className="text-lg font-semibold">3. Required Variables</h3>
-          <p className="mt-1 text-sm text-gray-500">
-            Template variables that must be present in the query results.
-          </p>
-
-          <div className="mt-4 space-y-3">
+            {/* Template variables — inline status pills */}
             {requiredVariables.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {requiredVariables.map((name) => (
-                  <span
-                    key={name}
-                    className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-3 py-1 text-sm text-blue-700"
+              <div>
+                <div className="flex items-center gap-2">
+                  <label className="block text-sm font-medium text-gray-700">
+                    Template Variables
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      templateVarsMutation.mutate({
+                        pId: providerId,
+                        tId: templateId,
+                      })
+                    }
+                    disabled={
+                      !providerId ||
+                      !templateId.trim() ||
+                      templateVarsMutation.isPending
+                    }
+                    className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-50"
+                    title="Re-fetch variables"
                   >
-                    {name}
-                    <button
-                      type="button"
-                      onClick={() => removeVariable(name)}
-                      className="ml-1 rounded-full p-0.5 hover:bg-blue-100"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={newVarName}
-                onChange={(e) => setNewVarName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    addVariable()
-                  }
-                }}
-                placeholder="Variable name (e.g. first_name)"
-                className="block flex-1 rounded border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={addVariable}
-                disabled={!newVarName.trim()}
-                className="flex items-center gap-1 rounded border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Plus className="h-4 w-4" />
-                Add
-              </button>
-            </div>
-          </div>
-        </section>
-
-        {/* =============================================================== */}
-        {/* Section 4: Column Mapping */}
-        {/* =============================================================== */}
-        {requiredVariables.length > 0 && previewColumns.length > 0 && (
-          <section>
-            <h3 className="text-lg font-semibold">4. Column Mapping</h3>
-            <p className="mt-1 text-sm text-gray-500">
-              Map each required template variable to a query column.
-              Auto-suggested matches are pre-selected.
-            </p>
-
-            <div className="mt-4 overflow-x-auto rounded border border-gray-200">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-gray-200 bg-gray-50">
-                    <th className="px-3 py-2 font-medium text-gray-700">
-                      Template Variable
-                    </th>
-                    <th className="px-3 py-2 font-medium text-gray-700">
-                      Query Column
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {requiredVariables.map((variable) => {
-                    // Find which column is currently mapped to this variable
-                    const mappedColumn = Object.entries(
-                      effectiveMapping,
-                    ).find(([, v]) => v === variable)?.[0]
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {requiredVariables.map((name) => {
+                    // Check if this variable is satisfied by a query column
+                    const isMapped = Object.values(columnMapping).includes(name)
+                    const hasPreview = previewColumns.length > 0
+                    const isSatisfied = hasPreview && isMapped
 
                     return (
-                      <tr
-                        key={variable}
-                        className="border-b border-gray-100"
+                      <span
+                        key={name}
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm ${
+                          isSatisfied
+                            ? 'bg-green-50 text-green-700'
+                            : 'bg-red-50 text-red-700'
+                        }`}
                       >
-                        <td className="px-3 py-2 font-mono text-xs">
-                          {variable}
-                        </td>
-                        <td className="px-3 py-2">
-                          <select
-                            value={mappedColumn ?? ''}
-                            onChange={(e) =>
-                              setMappingForVariable(variable, e.target.value)
-                            }
-                            className="block w-full rounded border border-gray-300 px-2 py-1 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
-                          >
-                            <option value="">-- Not mapped --</option>
-                            {previewColumns.map((col) => (
-                              <option key={col.name} value={col.name}>
-                                {col.name} ({col.type})
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                      </tr>
+                        {isSatisfied ? (
+                          <CheckCircle className="h-3.5 w-3.5" />
+                        ) : (
+                          <XCircle className="h-3.5 w-3.5" />
+                        )}
+                        {name}
+                      </span>
                     )
                   })}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        )}
+                </div>
+                {(() => {
+                  const unmet = requiredVariables.filter((name) => {
+                    const isMapped = Object.values(columnMapping).includes(name)
+                    return !(previewColumns.length > 0 && isMapped)
+                  })
+                  if (unmet.length === 0) return null
+                  if (previewColumns.length === 0) {
+                    return (
+                      <p className="mt-2 text-xs text-red-600">
+                        Run a query preview above to check if these variables
+                        can be satisfied by your query columns.
+                      </p>
+                    )
+                  }
+                  return (
+                    <p className="mt-2 text-xs text-red-600">
+                      {unmet.length === 1
+                        ? `"${unmet[0]}" doesn't match any query column. Update your SQL to return a column with this name.`
+                        : `${unmet.length} variables don't match any query columns. Update your SQL to return columns matching these names.`}
+                    </p>
+                  )
+                })()}
 
-        {/* =============================================================== */}
-        {/* Section 5: Name + Schedule */}
-        {/* =============================================================== */}
-        <section>
-          <h3 className="text-lg font-semibold">5. Job Name & Schedule</h3>
+              </div>
+            )}
+        </div>
 
-          <div className="mt-4 space-y-4">
+        <hr className="border-gray-200" />
+
+        {/* Name + Schedule */}
+        <div className="space-y-4">
             <div>
               <label
                 htmlFor="jobName"
@@ -526,12 +482,8 @@ function NewJob() {
                 Cron expression. Leave blank for manual-only.
               </p>
             </div>
-          </div>
-        </section>
+        </div>
 
-        {/* =============================================================== */}
-        {/* Create button */}
-        {/* =============================================================== */}
         {createMutation.isError && (
           <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
             {createMutation.error instanceof Error
@@ -540,7 +492,7 @@ function NewJob() {
           </div>
         )}
 
-        <div className="border-t border-gray-200 pt-6">
+        <div>
           <button
             type="button"
             onClick={() => createMutation.mutate()}

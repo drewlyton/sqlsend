@@ -4,6 +4,7 @@ import type {
   SendResult,
   TemplateVariable,
   TestResult,
+  RecipientColumn,
 } from '../types'
 
 /**
@@ -12,6 +13,12 @@ import type {
 export class LoopsProvider implements SendProvider {
   async testConnection(): Promise<TestResult> {
     throw new Error('Loops provider not yet implemented')
+  }
+
+  getRequiredRecipientColumns(): RecipientColumn[] {
+    return [
+      { name: 'email', description: 'Recipient email address' },
+    ]
   }
 
   async getTemplateVariables(_templateId: string): Promise<TemplateVariable[] | null> {

@@ -182,7 +182,16 @@ export async function dryRun(
       )
     }
 
-    // 5. Compare columns against variables
+    // 5. Add provider-required recipient columns to the variable list
+    const recipientCols = sendProvider.getRequiredRecipientColumns()
+    const existingNames = new Set(requiredVariables.map((v) => v.name))
+    for (const col of recipientCols) {
+      if (!existingNames.has(col.name)) {
+        requiredVariables.push({ name: col.name, required: true })
+      }
+    }
+
+    // 6. Compare columns against variables
     const requiredVarNames = requiredVariables
       .filter((v) => v.required)
       .map((v) => v.name)
@@ -192,7 +201,7 @@ export async function dryRun(
       job.columnMapping,
     )
 
-    // 6. Execute query with LIMIT 5 for sample rows
+    // 7. Execute query with LIMIT 5 for sample rows
     let sampleRows: Record<string, unknown>[] = []
     let rowCount = 0
     try {
@@ -203,7 +212,7 @@ export async function dryRun(
       // Sample rows are best-effort — don't fail the dry-run over this.
     }
 
-    // 7. Return result
+    // 8. Return result
     return {
       valid: missingVariables.length === 0,
       queryColumns,

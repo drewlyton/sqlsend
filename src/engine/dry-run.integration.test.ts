@@ -98,6 +98,7 @@ function mockConnector(columns: ColumnSchema[]): WarehouseConnector {
 /** Create a mock SendProvider. */
 function mockSendProvider(
   templateVars: TemplateVariable[] | null,
+  recipientCols: { name: string; description: string }[] = [],
 ): SendProvider {
   return {
     async send() {
@@ -112,6 +113,9 @@ function mockSendProvider(
     async testConnection() {
       return { success: true, latencyMs: 5 }
     },
+    getRequiredRecipientColumns() {
+      return recipientCols
+    },
   }
 }
 
@@ -122,6 +126,7 @@ function makeDeps(opts: {
   provider?: Provider
   columns?: ColumnSchema[]
   templateVars?: TemplateVariable[] | null
+  recipientCols?: { name: string; description: string }[]
 }): Partial<DryRunDeps> {
   const job = opts.job ?? makeJob()
   const connection = opts.connection ?? makeConnection()
@@ -129,13 +134,14 @@ function makeDeps(opts: {
   const columns = opts.columns ?? [col('email'), col('first_name')]
   const templateVars =
     opts.templateVars !== undefined ? opts.templateVars : null
+  const recipientCols = opts.recipientCols ?? []
 
   return {
     getJobById: (id) => (id === job.id ? job : null),
     getConnectionById: (id) => (id === connection.id ? connection : null),
     getProviderById: (id) => (id === provider.id ? provider : null),
     createConnector: () => mockConnector(columns),
-    createProvider: () => mockSendProvider(templateVars),
+    createProvider: () => mockSendProvider(templateVars, recipientCols),
   }
 }
 
@@ -321,5 +327,51 @@ describe('dryRun integration', () => {
     expect(result.sampleRows[0]).toHaveProperty('email')
     expect(result.sampleRows[0]).toHaveProperty('first_name')
     expect(result.rowCount).toBe(1)
+  })
+
+  it('validates provider recipient columns are present in query', async () => {
+    const result = await dryRun(
+      'job-1',
+      makeDeps({
+        job: makeJob({
+          requiredVariables: ['projectId'],
+          columnMapping: { projectId: 'projectId', email: 'email' },
+        }),
+        columns: [col('projectId'), col('email')],
+        recipientCols: [
+          { name: 'userId', description: 'Knock user ID' },
+          { name: 'email', description: 'Recipient email' },
+        ],
+      }),
+    )
+
+    // email is present but userId is missing from the query
+    expect(result.valid).toBe(false)
+    expect(result.missingVariables).toContain('userId')
+    expect(result.missingVariables).not.toContain('email')
+  })
+
+  it('passes when all recipient columns are present', async () => {
+    const result = await dryRun(
+      'job-1',
+      makeDeps({
+        job: makeJob({
+          requiredVariables: ['projectId'],
+          columnMapping: {
+            projectId: 'projectId',
+            email: 'email',
+            userId: 'userId',
+          },
+        }),
+        columns: [col('projectId'), col('email'), col('userId')],
+        recipientCols: [
+          { name: 'userId', description: 'Knock user ID' },
+          { name: 'email', description: 'Recipient email' },
+        ],
+      }),
+    )
+
+    expect(result.valid).toBe(true)
+    expect(result.missingVariables).toEqual([])
   })
 })

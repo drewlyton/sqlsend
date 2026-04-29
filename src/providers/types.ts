@@ -24,6 +24,13 @@ export interface SendProvider {
 
   /** Verify API key and connectivity. */
   testConnection(): Promise<TestResult>
+
+  /**
+   * Columns the query must return for this provider to identify recipients.
+   * E.g., Knock needs `userId` + `email`, Postmark just needs `email`.
+   * These are validated alongside template variables in the dry-run.
+   */
+  getRequiredRecipientColumns(): RecipientColumn[]
 }
 
 export type SendParams = {
@@ -59,6 +66,13 @@ export type TemplateVariable = {
   required: boolean
   /** Type hint if the provider exposes it. */
   type?: 'string' | 'number' | 'boolean'
+}
+
+export type RecipientColumn = {
+  /** Column name the query must return (e.g. "userId", "email"). */
+  name: string
+  /** Human-readable description shown in the UI. */
+  description: string
 }
 
 export type TestResult = {

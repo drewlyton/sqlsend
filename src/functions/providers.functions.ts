@@ -12,7 +12,7 @@ import { createProvider } from '#/providers/factory'
 import { KnockConfigSchema } from '#/providers/knock/config'
 import { PostmarkConfigSchema } from '#/providers/postmark/config'
 import { LoopsConfigSchema } from '#/providers/loops/config'
-import type { ProviderType, TemplateVariable } from '#/providers/types'
+import type { ProviderType, TemplateVariable, RecipientColumn } from '#/providers/types'
 
 // ---------------------------------------------------------------------------
 // Serializable response types
@@ -267,4 +267,34 @@ export const getTemplateVariablesFn = createServerFn({ method: 'POST' })
     )
 
     return await sendProvider.getTemplateVariables(data.templateId)
+  })
+
+/**
+ * Get the required recipient columns for a saved provider.
+ * Synchronous per provider type — just needs the provider ID to look up the type.
+ */
+export const getRecipientColumnsFn = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) => {
+    if (
+      !data ||
+      typeof data !== 'object' ||
+      !('providerId' in data) ||
+      typeof (data as { providerId: unknown }).providerId !== 'string'
+    ) {
+      throw new Error('providerId is required')
+    }
+    return { providerId: (data as { providerId: string }).providerId }
+  })
+  .handler(async ({ data }): Promise<RecipientColumn[]> => {
+    const provider = getProviderById(data.providerId)
+    if (!provider) {
+      throw new Error('Provider not found')
+    }
+
+    const sendProvider = createProvider(
+      provider.type as ProviderType,
+      provider.config,
+    )
+
+    return sendProvider.getRequiredRecipientColumns()
   })

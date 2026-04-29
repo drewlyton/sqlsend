@@ -6,6 +6,7 @@ import type {
   SendResult,
   TemplateVariable,
   TestResult,
+  RecipientColumn,
 } from '../types'
 
 const MANAGEMENT_API_BASE = 'https://control.knock.app/v1'
@@ -82,6 +83,13 @@ export class KnockProvider implements SendProvider {
    *
    * @param workflowKey — the Knock workflow key (e.g. "trial-expiring-reminder")
    */
+  getRequiredRecipientColumns(): RecipientColumn[] {
+    return [
+      { name: 'userId', description: 'Knock user ID' },
+      { name: 'email', description: 'Recipient email address' },
+    ]
+  }
+
    async getTemplateVariables(
     workflowKey: string,
   ): Promise<TemplateVariable[] | null> {
