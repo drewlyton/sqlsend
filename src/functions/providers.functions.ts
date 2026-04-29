@@ -220,6 +220,36 @@ export const deleteProviderFn = createServerFn({ method: 'POST' })
   })
 
 /**
+ * Test a saved provider's connection using its real (unredacted) config
+ * from the DB. Use this from the provider detail page where only the
+ * provider ID is available (config is redacted on the client).
+ */
+export const testSavedProviderFn = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => {
+    if (
+      !data ||
+      typeof data !== 'object' ||
+      !('id' in data) ||
+      typeof (data as { id: unknown }).id !== 'string'
+    ) {
+      throw new Error('id is required')
+    }
+    return { id: (data as { id: string }).id }
+  })
+  .handler(async ({ data }) => {
+    const provider = getProviderById(data.id)
+    if (!provider) {
+      throw new Error('Provider not found')
+    }
+
+    const sendProvider = createProvider(
+      provider.type as ProviderType,
+      provider.config,
+    )
+    return sendProvider.testConnection()
+  })
+
+/**
  * Fetch template variables from a saved provider. Returns the variables
  * if the provider supports introspection, or null if not.
  */
@@ -236,9 +266,5 @@ export const getTemplateVariablesFn = createServerFn({ method: 'POST' })
       provider.config,
     )
 
-    try {
-      return await sendProvider.getTemplateVariables(data.templateId)
-    } catch {
-      return null
-    }
+    return await sendProvider.getTemplateVariables(data.templateId)
   })

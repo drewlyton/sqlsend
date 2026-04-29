@@ -5,9 +5,8 @@ import {
   getProvider,
   updateProviderFn,
   deleteProviderFn,
-  testProviderFn,
+  testSavedProviderFn,
 } from '#/functions/providers.functions'
-import type { RedactedProvider } from '#/functions/providers.functions'
 import {
   ProviderForm,
   type ProviderFormValues,
@@ -70,20 +69,7 @@ function ProviderDetail() {
   })
 
   const testMutation = useMutation({
-    mutationFn: (p: RedactedProvider) =>
-      testProviderFn({
-        data: {
-          type: p.type as ProviderType,
-          // We can't test with redacted config — the server function needs
-          // the real config. We load it from DB server-side via the provider ID.
-          // For now, we re-use testProviderFn which requires raw config.
-          // Since we can't send real secrets from the client (they're redacted),
-          // we'll need a dedicated "test saved provider" endpoint.
-          // Workaround: call getTemplateVariables as a basic connectivity check,
-          // or add a testSavedProvider server fn. For now, this is a TODO.
-          config: p.config as Record<string, unknown>,
-        },
-      }),
+    mutationFn: () => testSavedProviderFn({ data: { id } }),
   })
 
   if (!provider) {
@@ -183,7 +169,7 @@ function ProviderDetail() {
       <div className="mt-6">
         <button
           type="button"
-          onClick={() => testMutation.mutate(provider)}
+          onClick={() => testMutation.mutate()}
           disabled={testMutation.isPending}
           className="flex items-center gap-2 rounded border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
         >

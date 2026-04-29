@@ -82,9 +82,55 @@ export class KnockProvider implements SendProvider {
    *
    * @param workflowKey — the Knock workflow key (e.g. "trial-expiring-reminder")
    */
-  async getTemplateVariables(
+   async getTemplateVariables(
     workflowKey: string,
   ): Promise<TemplateVariable[] | null> {
+    const workflow = await this.fetchWorkflow(workflowKey)
+
+    // Strategy 1: Use trigger_data_json_schema if configured (typed + required info)
+    const schema = workflow.trigger_data_json_schema
+    if (schema && schema.properties && Object.keys(schema.properties).length > 0) {
+      const requiredSet = new Set(schema.required ?? [])
+      return Object.entries(schema.properties).map(
+        ([name, prop]): TemplateVariable => ({
+          name,
+          required: requiredSet.has(name),
+          type: mapJsonSchemaType(prop.type),
+        }),
+      )
+    }
+
+    // Strategy 2: Parse {{ data.X }} references from step templates
+    // Works for code-based templates (html_body, markdown_body, subject, etc.)
+    const dataVarNames = extractDataVariables(workflow.steps ?? [])
+
+    // Strategy 3: Fetch referenced email layouts and scan their content
+    // Handles visual editor templates where the {{ data.* }} references
+    // live in the layout HTML rather than inline step template fields.
+    const layoutKeys = collectLayoutKeys(workflow.steps ?? [])
+    for (const layoutKey of layoutKeys) {
+      const layoutVars = await this.fetchLayoutVariables(layoutKey)
+      for (const name of layoutVars) {
+        dataVarNames.add(name)
+      }
+    }
+
+    if (dataVarNames.size > 0) {
+      return Array.from(dataVarNames).map(
+        (name): TemplateVariable => ({
+          name,
+          required: false,
+        }),
+      )
+    }
+
+    return null
+  }
+
+  /**
+   * Fetch a workflow definition from the Management API.
+   */
+  private async fetchWorkflow(workflowKey: string): Promise<KnockWorkflow> {
     const res = await fetch(
       `${MANAGEMENT_API_BASE}/workflows/${encodeURIComponent(workflowKey)}?environment=${KNOCK_ENVIRONMENT}`,
       {
@@ -103,28 +149,41 @@ export class KnockProvider implements SendProvider {
       )
     }
 
-    const workflow = (await res.json()) as {
-      trigger_data_json_schema?: {
-        properties?: Record<string, { type?: string }>
-        required?: string[]
+    return (await res.json()) as KnockWorkflow
+  }
+
+  /**
+   * Fetch an email layout from the Management API and extract
+   * {{ data.X }} variable references from its HTML and text content.
+   */
+  private async fetchLayoutVariables(layoutKey: string): Promise<Set<string>> {
+    const res = await fetch(
+      `${MANAGEMENT_API_BASE}/email_layouts/${encodeURIComponent(layoutKey)}?environment=${KNOCK_ENVIRONMENT}`,
+      {
+        headers: { Authorization: `Bearer ${this.serviceToken}` },
+      },
+    )
+
+    if (!res.ok) {
+      const body = await res.text().catch(() => '')
+      console.log(`[DEBUG] layout fetch failed (${res.status}):`, body)
+      return new Set()
+    }
+
+    const layout = (await res.json()) as {
+      html_layout?: string
+      text_layout?: string
+    }
+    const names = new Set<string>()
+
+    for (const content of [layout.html_layout, layout.text_layout]) {
+      if (!content) continue
+      for (const name of extractLiquidVariables(content)) {
+        names.add(name)
       }
     }
 
-    const schema = workflow.trigger_data_json_schema
-    if (!schema || !schema.properties) {
-      // No schema configured on this workflow — fall back to manual entry.
-      return null
-    }
-
-    const requiredSet = new Set(schema.required ?? [])
-
-    return Object.entries(schema.properties).map(
-      ([name, prop]): TemplateVariable => ({
-        name,
-        required: requiredSet.has(name),
-        type: mapJsonSchemaType(prop.type),
-      }),
-    )
+    return names
   }
 
   async send(params: SendParams): Promise<SendResult> {
@@ -168,8 +227,119 @@ export class KnockProvider implements SendProvider {
 }
 
 // ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+type KnockWorkflow = {
+  trigger_data_json_schema?: {
+    properties?: Record<string, { type?: string }>
+    required?: string[]
+  }
+  steps?: KnockStep[]
+}
+
+type KnockStep = {
+  template?: Record<string, unknown>
+}
+
+// ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/**
+ * Collect unique layout keys from workflow steps.
+ * Steps using Knock's visual editor reference a layout via
+ * `template.settings.layout_key`.
+ */
+function collectLayoutKeys(steps: KnockStep[]): Set<string> {
+  const keys = new Set<string>()
+  for (const step of steps) {
+    const settings = step.template?.settings
+    if (
+      settings &&
+      typeof settings === 'object' &&
+      'layout_key' in (settings as Record<string, unknown>)
+    ) {
+      const key = (settings as Record<string, unknown>).layout_key
+      if (typeof key === 'string' && key) {
+        keys.add(key)
+      }
+    }
+  }
+  return keys
+}
+
+/**
+ * Extract data variable references from workflow step templates.
+ * Recursively scans all string values in template objects.
+ */
+function extractDataVariables(steps: KnockStep[]): Set<string> {
+  const names = new Set<string>()
+
+  function scanValue(value: unknown): void {
+    if (typeof value === 'string') {
+      for (const name of extractLiquidVariables(value)) {
+        names.add(name)
+      }
+    } else if (Array.isArray(value)) {
+      for (const item of value) scanValue(item)
+    } else if (value && typeof value === 'object') {
+      for (const v of Object.values(value)) scanValue(v)
+    }
+  }
+
+  for (const step of steps) {
+    if (step.template) scanValue(step.template)
+  }
+
+  return names
+}
+
+/**
+ * Extract trigger data variable names from a Liquid template string.
+ *
+ * Matches both patterns:
+ *   - `{{ data.varName }}` — explicit data namespace (used in code-based templates)
+ *   - `{{ varName }}`      — bare variable (used in email layouts)
+ *
+ * Filters out Knock built-in variables:
+ *   - `content` (layout insertion point)
+ *   - `recipient.*`, `actor.*`, `vars.*`, `tenant.*` (Knock system namespaces)
+ *   - `timestamp`, `workflow` and other known Knock globals
+ *
+ * Handles Liquid filters: `{{ varName | default: "..." }}` correctly extracts `varName`.
+ */
+const KNOCK_BUILTINS = new Set([
+  'content',
+  'timestamp',
+  'workflow',
+])
+const KNOCK_NAMESPACES = ['recipient', 'actor', 'vars', 'tenant', 'brand']
+
+function extractLiquidVariables(template: string): Set<string> {
+  const names = new Set<string>()
+
+  // Pattern: {{ data.varName ... }} — explicit data namespace
+  const dataRegex = /\{\{\s*data\.(\w+)/g
+  let match: RegExpExecArray | null
+  while ((match = dataRegex.exec(template)) !== null) {
+    names.add(match[1]!)
+  }
+
+  // Pattern: {{ varName ... }} — bare variables (not namespaced)
+  const bareRegex = /\{\{\s*(\w+)/g
+  while ((match = bareRegex.exec(template)) !== null) {
+    const name = match[1]!
+    // Skip Knock builtins and namespaced variables
+    if (KNOCK_BUILTINS.has(name)) continue
+    if (KNOCK_NAMESPACES.some((ns) => name === ns)) continue
+    // Skip 'data' itself (we handle data.X above)
+    if (name === 'data') continue
+    names.add(name)
+  }
+
+  return names
+}
 
 /** Map a JSON Schema type string to our TemplateVariable type. */
 function mapJsonSchemaType(

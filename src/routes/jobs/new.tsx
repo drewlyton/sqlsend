@@ -345,8 +345,17 @@ function NewJob() {
               {templateVarsMutation.isSuccess && (
                 <p className="mt-1 text-xs text-gray-500">
                   {templateVarsMutation.data === null
-                    ? 'Provider does not support variable introspection. Add variables manually below.'
+                    ? 'No trigger data schema configured on this workflow. Add variables manually below.'
                     : `Found ${templateVarsMutation.data.length} variable(s).`}
+                </p>
+              )}
+              {templateVarsMutation.isError && (
+                <p className="mt-1 text-xs text-red-600">
+                  Failed to fetch variables:{' '}
+                  {templateVarsMutation.error instanceof Error
+                    ? templateVarsMutation.error.message
+                    : 'Unknown error'}
+                  . Add variables manually below.
                 </p>
               )}
             </div>
