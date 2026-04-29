@@ -46,23 +46,36 @@ export function appendRowResults(runId: string, results: RowResult[]): void {
   appendFileSync(filePath, lines, 'utf-8')
 }
 
+/** Status filter for reading results. */
+export type RowStatusFilter = 'sent' | 'failed' | 'skipped'
+
 /**
  * Read a paginated slice of row results from the NDJSON file.
- * Returns parsed RowResult objects.
+ * Optionally filters by status before applying pagination.
+ * Returns parsed RowResult objects and the total count after filtering.
  */
 export function readResultsPage(
   filePath: string,
   offset: number,
   limit: number,
-): RowResult[] {
-  if (!existsSync(filePath)) return []
+  statusFilter?: RowStatusFilter,
+): { results: RowResult[]; filteredTotal: number } {
+  if (!existsSync(filePath)) return { results: [], filteredTotal: 0 }
 
   const content = readFileSync(filePath, 'utf-8')
   const lines = content.split('\n').filter((line) => line.trim() !== '')
 
-  return lines
-    .slice(offset, offset + limit)
-    .map((line) => JSON.parse(line) as RowResult)
+  let parsed = lines.map((line) => JSON.parse(line) as RowResult)
+
+  // Apply status filter if provided
+  if (statusFilter) {
+    parsed = parsed.filter((row) => row.status === statusFilter)
+  }
+
+  return {
+    results: parsed.slice(offset, offset + limit),
+    filteredTotal: parsed.length,
+  }
 }
 
 /**

@@ -11,13 +11,14 @@ import { appendRowResults, ensureRunDir, type RowResult } from '#/db/queries/fil
 import { createConnector as defaultCreateConnector } from '#/connectors/factory'
 import { createProvider as defaultCreateProvider } from '#/providers/factory'
 import { validateColumnMapping } from './dry-run'
+import { isRetryEligible, queueRetry } from './retry'
 import { isDevMode } from '#/lib/env'
 import type { Run, RunStatus, RunStats } from '#/db/queries/runs'
 import type { Job } from '#/db/queries/jobs'
 import type { Connection } from '#/db/queries/connections'
 import type { Provider } from '#/db/queries/providers'
 import type { ConnectionType, WarehouseConnector } from '#/connectors/types'
-import type { ProviderType, SendProvider, Recipient } from '#/providers/types'
+import type { ProviderType, SendProvider, SendParams, Recipient } from '#/providers/types'
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -25,6 +26,16 @@ import type { ProviderType, SendProvider, Recipient } from '#/providers/types'
 
 /** Number of rows to process per batch before checking cancellation / updating progress. */
 const BATCH_SIZE = 50
+
+/**
+ * Per-provider batch sizes for sendBatch() calls.
+ * Within the BATCH_SIZE window, we may chunk further based on provider limits.
+ */
+const PROVIDER_BATCH_SIZES: Record<string, number> = {
+  knock: 50,
+  postmark: 500,
+  loops: 10,
+}
 
 // ---------------------------------------------------------------------------
 // Dependency injection types (same pattern as dry-run.ts)
@@ -176,7 +187,7 @@ export async function executeRun(
     }
 
     // -----------------------------------------------------------------------
-    // 5. Iterate rows in batches: map → send → record results
+    // 5. Iterate rows in batches: validate → sendBatch → record results
     // -----------------------------------------------------------------------
     let sendAttempted = 0
     let sendSucceeded = 0
@@ -210,12 +221,24 @@ export async function executeRun(
           sendFailed,
           error: `Run timed out after ${job.timeoutSeconds}s`,
         })
+
+        // Check retry eligibility for timeouts
+        const timedOutRun = d.getRunById(run.id)
+        if (timedOutRun && isRetryEligible(timedOutRun, job)) {
+          queueRetry(timedOutRun.id, timedOutRun.attempts)
+        }
         return
       }
 
       const batchEnd = Math.min(batchStart + BATCH_SIZE, rows.length)
       const batchRows = rows.slice(batchStart, batchEnd)
       const batchResults: RowResult[] = []
+
+      // Phase 1: Validate all rows — separate sendable from skipped
+      const sendableItems: Array<{
+        rowIndex: number
+        params: SendParams
+      }> = []
 
       for (let i = 0; i < batchRows.length; i++) {
         const row = batchRows[i]!
@@ -251,42 +274,73 @@ export async function executeRun(
           continue
         }
 
-        // Extract recipient
         const recipient = extractRecipient(row, reverseMapping)
-
-        try {
-          const result = await sendProvider.send({
+        sendableItems.push({
+          rowIndex,
+          params: {
             templateId: job.templateId,
             recipient,
             variables,
-          })
+          },
+        })
+      }
 
-          batchResults.push({
-            rowIndex,
-            recipientId: result.recipientId,
-            status: result.success ? 'sent' : 'failed',
-            error: result.error ?? null,
-            providerMessageId: result.providerMessageId ?? null,
-          })
+      // Phase 2: Send via sendBatch() with provider-appropriate chunking
+      if (sendableItems.length > 0) {
+        const providerBatchSize =
+          PROVIDER_BATCH_SIZES[provider.type] ?? BATCH_SIZE
 
-          sendAttempted++
-          if (result.success) {
-            sendSucceeded++
-          } else {
-            sendFailed++
+        for (
+          let chunkStart = 0;
+          chunkStart < sendableItems.length;
+          chunkStart += providerBatchSize
+        ) {
+          const chunk = sendableItems.slice(
+            chunkStart,
+            chunkStart + providerBatchSize,
+          )
+          const chunkParams = chunk.map((item) => item.params)
+
+          try {
+            const results = await sendProvider.sendBatch(chunkParams)
+
+            for (let j = 0; j < results.length; j++) {
+              const result = results[j]!
+              const item = chunk[j]!
+              batchResults.push({
+                rowIndex: item.rowIndex,
+                recipientId: result.recipientId,
+                status: result.success ? 'sent' : 'failed',
+                error: result.error ?? null,
+                providerMessageId: result.providerMessageId ?? null,
+              })
+              sendAttempted++
+              if (result.success) {
+                sendSucceeded++
+              } else {
+                sendFailed++
+              }
+            }
+          } catch (err) {
+            // Entire chunk failed (e.g. network error) — mark all as failed
+            const errorMsg = err instanceof Error ? err.message : String(err)
+            for (const item of chunk) {
+              batchResults.push({
+                rowIndex: item.rowIndex,
+                recipientId: item.params.recipient.id ?? item.params.recipient.email,
+                status: 'failed',
+                error: errorMsg,
+                providerMessageId: null,
+              })
+              sendAttempted++
+              sendFailed++
+            }
           }
-        } catch (err) {
-          batchResults.push({
-            rowIndex,
-            recipientId: extractRecipientId(row, reverseMapping),
-            status: 'failed',
-            error: err instanceof Error ? err.message : String(err),
-            providerMessageId: null,
-          })
-          sendAttempted++
-          sendFailed++
         }
       }
+
+      // Sort results by rowIndex to maintain consistent ordering
+      batchResults.sort((a, b) => a.rowIndex - b.rowIndex)
 
       // Write batch results to NDJSON
       d.appendRowResults(run.id, batchResults)
@@ -321,6 +375,18 @@ export async function executeRun(
     }
 
     d.updateRunStatus(run.id, 'failed', { error: errorMessage })
+
+    // Check retry eligibility — re-read the run to get current attempts
+    const failedRun = d.getRunById(run.id)
+    if (failedRun && job) {
+      if (isRetryEligible(failedRun, job)) {
+        queueRetry(failedRun.id, failedRun.attempts)
+      } else if (job.maxRetries > 0) {
+        console.log(
+          `[runner] Run ${run.id}: Max retries exhausted (${failedRun.attempts}/${job.maxRetries})`,
+        )
+      }
+    }
   }
 }
 

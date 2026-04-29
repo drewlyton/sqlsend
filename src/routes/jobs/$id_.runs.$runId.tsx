@@ -7,7 +7,7 @@ import {
   getRunResultsFn,
 } from '#/functions/runs.functions'
 import type { SerializableRunDetails } from '#/functions/runs.functions'
-import type { RowResult } from '#/db/queries/files'
+import type { RowResult, RowStatusFilter } from '#/db/queries/files'
 import { RunStatusBadge } from '#/components/run-status-badge'
 import {
   Loader2,
@@ -53,15 +53,27 @@ function RunDetail() {
   })
 
   const [resultsPage, setResultsPage] = useState(0)
+  const [statusFilter, setStatusFilter] = useState<RowStatusFilter | undefined>(
+    undefined,
+  )
 
   const { data: resultsData } = useQuery({
-    queryKey: ['jobs', jobId, 'runs', runId, 'results', resultsPage],
+    queryKey: [
+      'jobs',
+      jobId,
+      'runs',
+      runId,
+      'results',
+      resultsPage,
+      statusFilter ?? 'all',
+    ],
     queryFn: () =>
       getRunResultsFn({
         data: {
           runId,
           offset: resultsPage * RESULTS_PAGE_SIZE,
           limit: RESULTS_PAGE_SIZE,
+          statusFilter,
         },
       }),
     // Only fetch results when the run is not pending
@@ -158,7 +170,23 @@ function RunDetail() {
             {run.rowCount != null ? run.rowCount.toLocaleString() : 'N/A'}
           </dd>
         </div>
+        {run.maxRetries > 0 && (
+          <div>
+            <dt className="font-medium text-gray-500">Attempt</dt>
+            <dd className="mt-0.5">
+              {run.attempts + 1} of {run.maxRetries + 1}
+            </dd>
+          </div>
+        )}
       </dl>
+
+      {/* Retry info banner */}
+      {run.status === 'pending' && run.attempts > 0 && run.nextRetryAt && (
+        <div className="mt-4 rounded border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-700">
+          Retry attempt {run.attempts + 1} — scheduled for{' '}
+          {new Date(run.nextRetryAt).toLocaleString()}
+        </div>
+      )}
 
       {/* Summary stats */}
       <div className="mt-6">
@@ -185,12 +213,43 @@ function RunDetail() {
       {/* Per-row results table */}
       {resultsData && resultsData.results.length > 0 && (
         <div className="mt-8">
-          <h3 className="text-lg font-semibold">
-            Row Results{' '}
-            <span className="text-sm font-normal text-gray-500">
-              ({totalResults} total)
-            </span>
-          </h3>
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-semibold">
+              Row Results{' '}
+              <span className="text-sm font-normal text-gray-500">
+                ({totalResults} total)
+              </span>
+            </h3>
+          </div>
+
+          {/* Status filter tabs */}
+          <div className="mt-3 flex gap-1 rounded-lg border border-gray-200 bg-gray-50 p-1">
+            {(
+              [
+                { value: undefined, label: 'All' },
+                { value: 'sent' as const, label: 'Sent' },
+                { value: 'failed' as const, label: 'Failed' },
+                { value: 'skipped' as const, label: 'Skipped' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.label}
+                type="button"
+                onClick={() => {
+                  setStatusFilter(tab.value)
+                  setResultsPage(0)
+                }}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  statusFilter === tab.value
+                    ? 'bg-white text-gray-900 shadow-sm'
+                    : 'text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
           <ResultsTable results={resultsData.results} />
 
           {/* Pagination */}

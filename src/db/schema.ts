@@ -94,6 +94,8 @@ export const runs = sqliteTable('runs', {
   sendSucceeded: integer('send_succeeded').notNull().default(0),
   sendFailed: integer('send_failed').notNull().default(0),
   error: text('error'), // error message if status is 'failed'
+  attempts: integer('attempts').notNull().default(0), // retry attempt counter (0 = first try)
+  nextRetryAt: integer('next_retry_at', { mode: 'timestamp_ms' }), // backoff timestamp for retry scheduling
   startedAt: integer('started_at', { mode: 'timestamp_ms' }),
   completedAt: integer('completed_at', { mode: 'timestamp_ms' }),
   createdAt: integer('created_at', { mode: 'timestamp_ms' })

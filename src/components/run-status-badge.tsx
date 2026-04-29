@@ -39,7 +39,7 @@ export function RunStatusBadge({ status, sendFailed = 0 }: RunStatusBadgeProps) 
   const isPartialFailure = status === 'completed' && sendFailed > 0
 
   const config = isPartialFailure
-    ? { label: 'Partial Failure', className: 'bg-yellow-100 text-yellow-700' }
+    ? { label: 'Completed with errors', className: 'bg-yellow-100 text-yellow-700' }
     : statusConfig[status] ?? statusConfig.pending!
 
   return (

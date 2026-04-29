@@ -8,6 +8,7 @@ import type {
   TestResult,
   RecipientColumn,
 } from '../types'
+import { createRateLimiter, type RateLimiter } from '../rate-limiter'
 
 const MANAGEMENT_API_BASE = 'https://control.knock.app/v1'
 const KNOCK_ENVIRONMENT = 'production'
@@ -15,10 +16,12 @@ const KNOCK_ENVIRONMENT = 'production'
 export class KnockProvider implements SendProvider {
   private client: Knock
   private serviceToken: string
+  private rateLimiter: RateLimiter
 
   constructor(private config: KnockConfig) {
     this.client = new Knock({ apiKey: config.apiKey.trim() })
     this.serviceToken = config.serviceToken.trim()
+    this.rateLimiter = createRateLimiter('knock')
   }
 
   /**
@@ -224,10 +227,12 @@ export class KnockProvider implements SendProvider {
   }
 
   async sendBatch(paramsList: SendParams[]): Promise<SendResult[]> {
-    // Knock supports batch triggering, but for simplicity in v1 we
-    // iterate sequentially. Can be optimized later with Knock's bulk API.
+    // Knock's workflows.trigger API accepts multiple recipients but only
+    // a single shared `data` object. Since each row has unique template
+    // variables, we must make individual calls with rate limiting.
     const results: SendResult[] = []
     for (const params of paramsList) {
+      await this.rateLimiter.wait()
       results.push(await this.send(params))
     }
     return results

@@ -9,6 +9,7 @@ import {
   getFileSize,
   readResultsPage,
   type RowResult,
+  type RowStatusFilter,
 } from './files'
 
 // ---------------------------------------------------------------------------
@@ -29,6 +30,8 @@ export type Run = {
   sendSucceeded: number
   sendFailed: number
   error: string | null
+  attempts: number
+  nextRetryAt: Date | null
   startedAt: Date | null
   completedAt: Date | null
   createdAt: Date
@@ -38,6 +41,7 @@ export type Run = {
 /** Run with joined job metadata for the detail page. */
 export type RunDetails = Run & {
   jobName: string
+  maxRetries: number
 }
 
 /** Input for creating a new run. */
@@ -53,6 +57,8 @@ export type RunStats = {
   sendSucceeded?: number
   sendFailed?: number
   error?: string
+  attempts?: number
+  nextRetryAt?: Date | null
 }
 
 // ---------------------------------------------------------------------------
@@ -70,6 +76,8 @@ function toRun(row: RunSelect): Run {
     sendSucceeded: row.sendSucceeded,
     sendFailed: row.sendFailed,
     error: row.error,
+    attempts: row.attempts,
+    nextRetryAt: row.nextRetryAt,
     startedAt: row.startedAt,
     completedAt: row.completedAt,
     createdAt: row.createdAt,
@@ -132,6 +140,7 @@ export function createRunQueries(database: DB) {
       // Step 1: Atomically claim pending runs via raw SQL.
       // We avoid RETURNING * here because raw SQL returns snake_case
       // column names, bypassing Drizzle's camelCase mapping.
+      // Respects nextRetryAt: skips runs still in backoff.
       database.run(
         sql`UPDATE ${runs}
             SET status = 'running',
@@ -140,6 +149,7 @@ export function createRunQueries(database: DB) {
             WHERE id IN (
               SELECT id FROM ${runs}
               WHERE status = 'pending'
+                AND (next_retry_at IS NULL OR next_retry_at <= ${now.getTime()})
               ORDER BY created_at ASC
               LIMIT ${limit}
             )`,
@@ -177,6 +187,8 @@ export function createRunQueries(database: DB) {
       if (stats?.sendSucceeded !== undefined) set.sendSucceeded = stats.sendSucceeded
       if (stats?.sendFailed !== undefined) set.sendFailed = stats.sendFailed
       if (stats?.error !== undefined) set.error = stats.error
+      if (stats?.attempts !== undefined) set.attempts = stats.attempts
+      if (stats?.nextRetryAt !== undefined) set.nextRetryAt = stats.nextRetryAt
 
       const rows = database
         .update(runs)
@@ -240,11 +252,14 @@ export function createRunQueries(database: DB) {
           sendSucceeded: runs.sendSucceeded,
           sendFailed: runs.sendFailed,
           error: runs.error,
+          attempts: runs.attempts,
+          nextRetryAt: runs.nextRetryAt,
           startedAt: runs.startedAt,
           completedAt: runs.completedAt,
           createdAt: runs.createdAt,
           updatedAt: runs.updatedAt,
           jobName: jobs.name,
+          maxRetries: jobs.maxRetries,
         })
         .from(runs)
         .innerJoin(jobs, eq(runs.jobId, jobs.id))
@@ -257,6 +272,7 @@ export function createRunQueries(database: DB) {
       return {
         ...toRun(row as RunSelect),
         jobName: row.jobName,
+        maxRetries: row.maxRetries,
       }
     },
 
@@ -277,11 +293,13 @@ export function createRunQueries(database: DB) {
 
     /**
      * Read paginated row results from the NDJSON file for a run.
+     * Optionally filters by status (sent/failed/skipped).
      */
     readRunResults(
       runId: string,
       offset = 0,
       limit = 50,
+      statusFilter?: RowStatusFilter,
     ): { results: RowResult[]; total: number } {
       const fileRow = database
         .select()
@@ -294,8 +312,15 @@ export function createRunQueries(database: DB) {
       }
 
       const filePath = fileRow[0]!.filePath
-      const total = fileRow[0]!.rowCount
-      const results = readResultsPage(filePath, offset, limit)
+      const { results, filteredTotal } = readResultsPage(
+        filePath,
+        offset,
+        limit,
+        statusFilter,
+      )
+
+      // If no filter, use the stored total (faster). Otherwise use filteredTotal.
+      const total = statusFilter ? filteredTotal : fileRow[0]!.rowCount
 
       return { results, total }
     },
@@ -320,6 +345,85 @@ export function createRunQueries(database: DB) {
         })
         .run()
     },
+
+    /**
+     * Find run result files eligible for cleanup.
+     *
+     * Returns file records that are:
+     * - Older than `retentionDays`
+     * - NOT among the most recent `keepPerJob` runs for their job
+     * - NOT for runs that are still pending or running
+     */
+    getExpiredResultFiles(
+      retentionDays: number,
+      keepPerJob: number,
+    ): Array<{ runId: string; filePath: string; sizeBytes: number }> {
+      const cutoff = new Date(
+        Date.now() - retentionDays * 24 * 60 * 60 * 1000,
+      )
+
+      // Get all result files with their run + job info
+      const allFiles = database
+        .select({
+          runId: runResultFiles.runId,
+          filePath: runResultFiles.filePath,
+          sizeBytes: runResultFiles.sizeBytes,
+          createdAt: runResultFiles.createdAt,
+          jobId: runs.jobId,
+          runStatus: runs.status,
+        })
+        .from(runResultFiles)
+        .innerJoin(runs, eq(runResultFiles.runId, runs.id))
+        .all()
+
+      // Group by jobId to find the most recent N per job
+      const byJob = new Map<string, typeof allFiles>()
+      for (const file of allFiles) {
+        const group = byJob.get(file.jobId) ?? []
+        group.push(file)
+        byJob.set(file.jobId, group)
+      }
+
+      // Build set of run IDs to preserve (most recent N per job)
+      const preserveIds = new Set<string>()
+      for (const [, files] of byJob) {
+        files.sort(
+          (a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0),
+        )
+        for (let i = 0; i < Math.min(keepPerJob, files.length); i++) {
+          preserveIds.add(files[i]!.runId)
+        }
+      }
+
+      // Filter to expired files that aren't preserved or in-progress
+      return allFiles.filter((file) => {
+        // Don't delete files for in-progress runs
+        if (file.runStatus === 'pending' || file.runStatus === 'running') {
+          return false
+        }
+        // Preserve most recent N per job
+        if (preserveIds.has(file.runId)) {
+          return false
+        }
+        // Only delete if older than retention period
+        const fileAge = file.createdAt?.getTime() ?? Date.now()
+        return fileAge < cutoff.getTime()
+      }).map((f) => ({
+        runId: f.runId,
+        filePath: f.filePath,
+        sizeBytes: f.sizeBytes,
+      }))
+    },
+
+    /**
+     * Delete a run result file record from the database.
+     */
+    deleteResultFileRecord(runId: string): void {
+      database
+        .delete(runResultFiles)
+        .where(eq(runResultFiles.runId, runId))
+        .run()
+    },
   }
 }
 
@@ -339,3 +443,5 @@ export const getRunDetails = queries.getRunDetails
 export const getRunsByJobId = queries.getRunsByJobId
 export const readRunResults = queries.readRunResults
 export const finalizeRunResults = queries.finalizeRunResults
+export const getExpiredResultFiles = queries.getExpiredResultFiles
+export const deleteResultFileRecord = queries.deleteResultFileRecord

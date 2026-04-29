@@ -10,7 +10,7 @@ import {
 } from '#/db/queries/runs'
 import { getJobById } from '#/db/queries/jobs'
 import type { Run, RunDetails } from '#/db/queries/runs'
-import type { RowResult } from '#/db/queries/files'
+import type { RowResult, RowStatusFilter } from '#/db/queries/files'
 
 // ---------------------------------------------------------------------------
 // Serializable response types
@@ -19,17 +19,19 @@ import type { RowResult } from '#/db/queries/files'
 /** Wire-safe Run with Date fields serialized as strings. */
 export type SerializableRun = Omit<
   Run,
-  'createdAt' | 'updatedAt' | 'startedAt' | 'completedAt'
+  'createdAt' | 'updatedAt' | 'startedAt' | 'completedAt' | 'nextRetryAt'
 > & {
   createdAt: string
   updatedAt: string
   startedAt: string | null
   completedAt: string | null
+  nextRetryAt: string | null
 }
 
-/** Wire-safe RunDetails with job name. */
+/** Wire-safe RunDetails with job name and retry config. */
 export type SerializableRunDetails = SerializableRun & {
   jobName: string
+  maxRetries: number
 }
 
 /** Paginated run results response. */
@@ -47,6 +49,7 @@ function toSerializableRun(run: Run): SerializableRun {
     updatedAt: run.updatedAt.toISOString(),
     startedAt: run.startedAt?.toISOString() ?? null,
     completedAt: run.completedAt?.toISOString() ?? null,
+    nextRetryAt: run.nextRetryAt?.toISOString() ?? null,
   }
 }
 
@@ -54,6 +57,7 @@ function toSerializableRunDetails(run: RunDetails): SerializableRunDetails {
   return {
     ...toSerializableRun(run),
     jobName: run.jobName,
+    maxRetries: run.maxRetries,
   }
 }
 
@@ -142,18 +146,24 @@ export const cancelRunFn = createServerFn({ method: 'POST' })
   })
 
 /**
- * Get paginated row results for a run.
+ * Get paginated row results for a run. Optionally filter by status.
  */
 export const getRunResultsFn = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => {
     if (!data || typeof data !== 'object' || !('runId' in data)) {
       throw new Error('runId is required')
     }
-    const d = data as { runId: string; offset?: number; limit?: number }
+    const d = data as {
+      runId: string
+      offset?: number
+      limit?: number
+      statusFilter?: RowStatusFilter
+    }
     return {
       runId: String(d.runId),
       offset: Number(d.offset ?? 0),
       limit: Number(d.limit ?? 50),
+      statusFilter: d.statusFilter ?? undefined,
     }
   })
   .handler(async ({ data }): Promise<RunResultsResponse> => {
@@ -161,6 +171,7 @@ export const getRunResultsFn = createServerFn({ method: 'GET' })
       data.runId,
       data.offset,
       data.limit,
+      data.statusFilter,
     )
     return { results, total, offset: data.offset, limit: data.limit }
   })
