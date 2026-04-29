@@ -9,10 +9,12 @@ import {
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
 import { redirect } from '@tanstack/react-router'
-import { Loader2 } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { Loader2, Plus, Settings, Zap } from 'lucide-react'
 
 import TanStackQueryDevtools from '../integrations/tanstack-query/devtools'
 import { getAuthStatus } from '../functions/auth.functions'
+import { listJobs } from '../functions/jobs.functions'
 
 import appCss from '../styles.css?url'
 
@@ -84,59 +86,103 @@ function RootError({ error, reset }: { error: Error; reset?: () => void }) {
   )
 }
 
+/** Max jobs to show in the sidebar before showing "View all". */
+const SIDEBAR_JOB_LIMIT = 10
+
 function RootComponent() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const isLoginPage = pathname === '/login'
+
+  const { data: jobs = [] } = useQuery({
+    queryKey: ['jobs'],
+    queryFn: () => listJobs(),
+    // Don't fetch on the login page
+    enabled: !isLoginPage,
+  })
 
   if (isLoginPage) {
     return <Outlet />
   }
 
+  const visibleJobs = jobs.slice(0, SIDEBAR_JOB_LIMIT)
+  const hasMore = jobs.length > SIDEBAR_JOB_LIMIT
+
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
-      {/* Sidebar — stacks on small screens, sidebar on md+ */}
-      <aside className="shrink-0 border-b border-gray-200 bg-gray-50 p-4 md:w-56 md:border-b-0 md:border-r">
-        <div className="flex items-center justify-between md:block">
-          <h1 className="text-xl font-bold">SQLSend</h1>
-        </div>
-        <nav className="mt-4 flex gap-1 text-sm md:mt-6 md:flex-col">
-          <Link
-            to="/"
-            className="rounded px-2 py-1.5 hover:bg-gray-200"
-            activeProps={{
-              className: 'rounded px-2 py-1.5 bg-gray-200 font-medium',
-            }}
-            activeOptions={{ exact: true }}
-          >
-            Dashboard
-          </Link>
-          <Link
-            to="/connections"
-            className="rounded px-2 py-1.5 hover:bg-gray-200"
-            activeProps={{
-              className: 'rounded px-2 py-1.5 bg-gray-200 font-medium',
-            }}
-          >
-            Connections
-          </Link>
-          <Link
-            to="/providers"
-            className="rounded px-2 py-1.5 hover:bg-gray-200"
-            activeProps={{
-              className: 'rounded px-2 py-1.5 bg-gray-200 font-medium',
-            }}
-          >
-            Providers
-          </Link>
-          <Link
-            to="/jobs"
-            className="rounded px-2 py-1.5 hover:bg-gray-200"
-            activeProps={{
-              className: 'rounded px-2 py-1.5 bg-gray-200 font-medium',
-            }}
-          >
-            Jobs
-          </Link>
+      {/* Sidebar */}
+      <aside className="shrink-0 border-b border-gray-200 bg-gray-50 px-4 py-6 md:w-56 md:border-b-0 md:border-r md:py-8">
+        <nav className="text-sm">
+          {/* Jobs section */}
+          <div>
+            <Link
+              to="/"
+              className="flex items-center gap-2 rounded px-2 py-1.5 font-medium text-gray-700 hover:bg-gray-200"
+              activeProps={{
+                className:
+                  'flex items-center gap-2 rounded px-2 py-1.5 font-medium text-gray-900 bg-gray-200',
+              }}
+              activeOptions={{ exact: true }}
+            >
+              <Zap className="h-4 w-4" />
+              Pipelines
+            </Link>
+
+            {/* Individual pipeline links */}
+            <div className="mt-1 flex flex-col gap-0.5">
+              {visibleJobs.map((job) => {
+                const isActive =
+                  pathname === `/jobs/${job.id}` ||
+                  pathname.startsWith(`/jobs/${job.id}/`)
+
+                return (
+                  <Link
+                    key={job.id}
+                    to="/jobs/$id"
+                    params={{ id: job.id }}
+                    className={`truncate rounded px-2 py-1 text-xs ${
+                      isActive
+                        ? 'bg-gray-200 font-medium text-gray-900'
+                        : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700'
+                    }`}
+                  >
+                    {job.name}
+                  </Link>
+                )
+              })}
+
+              {hasMore && (
+                <Link
+                  to="/"
+                  className="px-2 py-1 text-xs text-gray-400 hover:text-gray-600"
+                >
+                  View all &rarr;
+                </Link>
+              )}
+
+              <Link
+                to="/jobs/new"
+                className="mt-0.5 flex items-center gap-1 rounded px-2 py-1 text-xs text-gray-500 hover:bg-gray-100 hover:text-gray-700"
+              >
+                <Plus className="h-3 w-3" />
+                New Pipeline
+              </Link>
+            </div>
+          </div>
+
+          {/* Settings link */}
+          <div className="mt-4">
+            <Link
+              to="/settings"
+              className="flex items-center gap-2 rounded px-2 py-1.5 text-gray-700 hover:bg-gray-200"
+              activeProps={{
+                className:
+                  'flex items-center gap-2 rounded px-2 py-1.5 font-medium text-gray-900 bg-gray-200',
+              }}
+            >
+              <Settings className="h-4 w-4" />
+              Settings
+            </Link>
+          </div>
         </nav>
       </aside>
 

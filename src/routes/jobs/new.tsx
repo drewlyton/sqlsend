@@ -212,7 +212,7 @@ function NewJob() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <h2 className="text-2xl font-bold">New Job</h2>
+      <h2 className="text-2xl font-bold">New Pipeline</h2>
 
       <div className="mt-8 space-y-6">
         {/* Connection + SQL */}
@@ -222,7 +222,7 @@ function NewJob() {
                 htmlFor="connection"
                 className="block text-sm font-medium text-gray-700"
               >
-                Connection <span className="text-red-500">*</span>
+                Data Connection <span className="text-red-500">*</span>
               </label>
               <select
                 id="connection"
@@ -230,7 +230,7 @@ function NewJob() {
                 onChange={(e) => setConnectionId(e.target.value)}
                 className="mt-1 block w-full rounded border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
               >
-                <option value="">Select a connection...</option>
+                <option value="">Select a data connection...</option>
                 {connections.map((conn) => (
                   <option key={conn.id} value={conn.id}>
                     {conn.name} ({conn.type})
@@ -314,7 +314,7 @@ function NewJob() {
                 htmlFor="provider"
                 className="block text-sm font-medium text-gray-700"
               >
-                Provider <span className="text-red-500">*</span>
+                Email Provider <span className="text-red-500">*</span>
               </label>
               <select
                 id="provider"
@@ -322,7 +322,7 @@ function NewJob() {
                 onChange={(e) => setProviderId(e.target.value)}
                 className="mt-1 block w-full rounded border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
               >
-                <option value="">Select a provider...</option>
+                <option value="">Select an email provider...</option>
                 {providers.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name} ({p.type})
@@ -451,7 +451,7 @@ function NewJob() {
                 htmlFor="jobName"
                 className="block text-sm font-medium text-gray-700"
               >
-                Job Name <span className="text-red-500">*</span>
+                Pipeline Name <span className="text-red-500">*</span>
               </label>
               <input
                 id="jobName"
@@ -483,7 +483,7 @@ function NewJob() {
           <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
             {createMutation.error instanceof Error
               ? createMutation.error.message
-              : 'Failed to create job'}
+              : 'Failed to create pipeline'}
           </div>
         )}
 
@@ -497,7 +497,7 @@ function NewJob() {
             {createMutation.isPending && (
               <Loader2 className="h-4 w-4 animate-spin" />
             )}
-            Create Job
+            Create Pipeline
           </button>
         </div>
       </div>

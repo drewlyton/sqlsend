@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as ProvidersIndexRouteImport } from './routes/providers/index'
 import { Route as JobsIndexRouteImport } from './routes/jobs/index'
 import { Route as ConnectionsIndexRouteImport } from './routes/connections/index'
@@ -20,6 +21,10 @@ import { Route as JobsNewRouteImport } from './routes/jobs/new'
 import { Route as JobsIdRouteImport } from './routes/jobs/$id'
 import { Route as ConnectionsNewRouteImport } from './routes/connections/new'
 import { Route as ConnectionsIdRouteImport } from './routes/connections/$id'
+import { Route as SettingsProvidersNewRouteImport } from './routes/settings/providers/new'
+import { Route as SettingsProvidersIdRouteImport } from './routes/settings/providers/$id'
+import { Route as SettingsConnectionsNewRouteImport } from './routes/settings/connections/new'
+import { Route as SettingsConnectionsIdRouteImport } from './routes/settings/connections/$id'
 import { Route as JobsIdEditRouteImport } from './routes/jobs/$id_.edit'
 import { Route as JobsIdRunsRunIdRouteImport } from './routes/jobs/$id_.runs.$runId'
 
@@ -31,6 +36,11 @@ const LoginRoute = LoginRouteImport.update({
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsIndexRoute = SettingsIndexRouteImport.update({
+  id: '/settings/',
+  path: '/settings/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProvidersIndexRoute = ProvidersIndexRouteImport.update({
@@ -78,6 +88,26 @@ const ConnectionsIdRoute = ConnectionsIdRouteImport.update({
   path: '/connections/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsProvidersNewRoute = SettingsProvidersNewRouteImport.update({
+  id: '/settings/providers/new',
+  path: '/settings/providers/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsProvidersIdRoute = SettingsProvidersIdRouteImport.update({
+  id: '/settings/providers/$id',
+  path: '/settings/providers/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsConnectionsNewRoute = SettingsConnectionsNewRouteImport.update({
+  id: '/settings/connections/new',
+  path: '/settings/connections/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsConnectionsIdRoute = SettingsConnectionsIdRouteImport.update({
+  id: '/settings/connections/$id',
+  path: '/settings/connections/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const JobsIdEditRoute = JobsIdEditRouteImport.update({
   id: '/jobs/$id_/edit',
   path: '/jobs/$id/edit',
@@ -101,7 +131,12 @@ export interface FileRoutesByFullPath {
   '/connections/': typeof ConnectionsIndexRoute
   '/jobs/': typeof JobsIndexRoute
   '/providers/': typeof ProvidersIndexRoute
+  '/settings/': typeof SettingsIndexRoute
   '/jobs/$id/edit': typeof JobsIdEditRoute
+  '/settings/connections/$id': typeof SettingsConnectionsIdRoute
+  '/settings/connections/new': typeof SettingsConnectionsNewRoute
+  '/settings/providers/$id': typeof SettingsProvidersIdRoute
+  '/settings/providers/new': typeof SettingsProvidersNewRoute
   '/jobs/$id/runs/$runId': typeof JobsIdRunsRunIdRoute
 }
 export interface FileRoutesByTo {
@@ -116,7 +151,12 @@ export interface FileRoutesByTo {
   '/connections': typeof ConnectionsIndexRoute
   '/jobs': typeof JobsIndexRoute
   '/providers': typeof ProvidersIndexRoute
+  '/settings': typeof SettingsIndexRoute
   '/jobs/$id/edit': typeof JobsIdEditRoute
+  '/settings/connections/$id': typeof SettingsConnectionsIdRoute
+  '/settings/connections/new': typeof SettingsConnectionsNewRoute
+  '/settings/providers/$id': typeof SettingsProvidersIdRoute
+  '/settings/providers/new': typeof SettingsProvidersNewRoute
   '/jobs/$id/runs/$runId': typeof JobsIdRunsRunIdRoute
 }
 export interface FileRoutesById {
@@ -132,7 +172,12 @@ export interface FileRoutesById {
   '/connections/': typeof ConnectionsIndexRoute
   '/jobs/': typeof JobsIndexRoute
   '/providers/': typeof ProvidersIndexRoute
+  '/settings/': typeof SettingsIndexRoute
   '/jobs/$id_/edit': typeof JobsIdEditRoute
+  '/settings/connections/$id': typeof SettingsConnectionsIdRoute
+  '/settings/connections/new': typeof SettingsConnectionsNewRoute
+  '/settings/providers/$id': typeof SettingsProvidersIdRoute
+  '/settings/providers/new': typeof SettingsProvidersNewRoute
   '/jobs/$id_/runs/$runId': typeof JobsIdRunsRunIdRoute
 }
 export interface FileRouteTypes {
@@ -149,7 +194,12 @@ export interface FileRouteTypes {
     | '/connections/'
     | '/jobs/'
     | '/providers/'
+    | '/settings/'
     | '/jobs/$id/edit'
+    | '/settings/connections/$id'
+    | '/settings/connections/new'
+    | '/settings/providers/$id'
+    | '/settings/providers/new'
     | '/jobs/$id/runs/$runId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -164,7 +214,12 @@ export interface FileRouteTypes {
     | '/connections'
     | '/jobs'
     | '/providers'
+    | '/settings'
     | '/jobs/$id/edit'
+    | '/settings/connections/$id'
+    | '/settings/connections/new'
+    | '/settings/providers/$id'
+    | '/settings/providers/new'
     | '/jobs/$id/runs/$runId'
   id:
     | '__root__'
@@ -179,7 +234,12 @@ export interface FileRouteTypes {
     | '/connections/'
     | '/jobs/'
     | '/providers/'
+    | '/settings/'
     | '/jobs/$id_/edit'
+    | '/settings/connections/$id'
+    | '/settings/connections/new'
+    | '/settings/providers/$id'
+    | '/settings/providers/new'
     | '/jobs/$id_/runs/$runId'
   fileRoutesById: FileRoutesById
 }
@@ -195,7 +255,12 @@ export interface RootRouteChildren {
   ConnectionsIndexRoute: typeof ConnectionsIndexRoute
   JobsIndexRoute: typeof JobsIndexRoute
   ProvidersIndexRoute: typeof ProvidersIndexRoute
+  SettingsIndexRoute: typeof SettingsIndexRoute
   JobsIdEditRoute: typeof JobsIdEditRoute
+  SettingsConnectionsIdRoute: typeof SettingsConnectionsIdRoute
+  SettingsConnectionsNewRoute: typeof SettingsConnectionsNewRoute
+  SettingsProvidersIdRoute: typeof SettingsProvidersIdRoute
+  SettingsProvidersNewRoute: typeof SettingsProvidersNewRoute
   JobsIdRunsRunIdRoute: typeof JobsIdRunsRunIdRoute
 }
 
@@ -213,6 +278,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/': {
+      id: '/settings/'
+      path: '/settings'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof SettingsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/providers/': {
@@ -278,6 +350,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConnectionsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/providers/new': {
+      id: '/settings/providers/new'
+      path: '/settings/providers/new'
+      fullPath: '/settings/providers/new'
+      preLoaderRoute: typeof SettingsProvidersNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/providers/$id': {
+      id: '/settings/providers/$id'
+      path: '/settings/providers/$id'
+      fullPath: '/settings/providers/$id'
+      preLoaderRoute: typeof SettingsProvidersIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/connections/new': {
+      id: '/settings/connections/new'
+      path: '/settings/connections/new'
+      fullPath: '/settings/connections/new'
+      preLoaderRoute: typeof SettingsConnectionsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/connections/$id': {
+      id: '/settings/connections/$id'
+      path: '/settings/connections/$id'
+      fullPath: '/settings/connections/$id'
+      preLoaderRoute: typeof SettingsConnectionsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/jobs/$id_/edit': {
       id: '/jobs/$id_/edit'
       path: '/jobs/$id/edit'
@@ -307,7 +407,12 @@ const rootRouteChildren: RootRouteChildren = {
   ConnectionsIndexRoute: ConnectionsIndexRoute,
   JobsIndexRoute: JobsIndexRoute,
   ProvidersIndexRoute: ProvidersIndexRoute,
+  SettingsIndexRoute: SettingsIndexRoute,
   JobsIdEditRoute: JobsIdEditRoute,
+  SettingsConnectionsIdRoute: SettingsConnectionsIdRoute,
+  SettingsConnectionsNewRoute: SettingsConnectionsNewRoute,
+  SettingsProvidersIdRoute: SettingsProvidersIdRoute,
+  SettingsProvidersNewRoute: SettingsProvidersNewRoute,
   JobsIdRunsRunIdRoute: JobsIdRunsRunIdRoute,
 }
 export const routeTree = rootRouteImport

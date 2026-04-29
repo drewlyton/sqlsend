@@ -211,7 +211,7 @@ function RunDetail() {
       )}
 
       {/* Per-row results table */}
-      {resultsData && resultsData.results.length > 0 && (
+      {resultsData && (resultsData.results.length > 0 || statusFilter) && (
         <div className="mt-8">
           <div className="flex items-center justify-between">
             <h3 className="text-lg font-semibold">
@@ -250,7 +250,13 @@ function RunDetail() {
             ))}
           </div>
 
-          <ResultsTable results={resultsData.results} />
+          {resultsData.results.length > 0 ? (
+            <ResultsTable results={resultsData.results} />
+          ) : (
+            <p className="mt-4 text-sm text-gray-500">
+              No {statusFilter} results.
+            </p>
+          )}
 
           {/* Pagination */}
           {totalPages > 1 && (

@@ -45,7 +45,7 @@ export function ConnectionForm({
   onSubmit,
   isSaving = false,
   saveError,
-  submitLabel = 'Save Connection',
+  submitLabel = 'Save Data Connection',
   onCancel,
 }: ConnectionFormProps) {
   const [name, setName] = useState(initialValues.name)
@@ -113,7 +113,7 @@ export function ConnectionForm({
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="My BigQuery Connection"
+          placeholder="My BigQuery Data Connection"
           className="mt-1 block w-full rounded border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
         />
       </div>
