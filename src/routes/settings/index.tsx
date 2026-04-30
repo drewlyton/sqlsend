@@ -73,9 +73,9 @@ function SettingsPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Created</TableHead>
+                  <TableHead className="w-1/2">Name</TableHead>
+                  <TableHead className="w-1/4">Type</TableHead>
+                  <TableHead className="w-1/4">Created</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -128,9 +128,9 @@ function SettingsPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Created</TableHead>
+                  <TableHead className="w-1/2">Name</TableHead>
+                  <TableHead className="w-1/4">Type</TableHead>
+                  <TableHead className="w-1/4">Created</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
