@@ -402,14 +402,16 @@ function NewJob() {
                         className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm ${
                           isSatisfied
                             ? 'bg-green-50 text-green-700'
-                            : 'bg-red-50 text-red-700'
+                            : hasPreview
+                              ? 'bg-red-50 text-red-700'
+                              : 'bg-gray-100 text-gray-500'
                         }`}
                       >
                         {isSatisfied ? (
                           <CheckCircle className="h-3.5 w-3.5" />
-                        ) : (
+                        ) : hasPreview ? (
                           <XCircle className="h-3.5 w-3.5" />
-                        )}
+                        ) : null}
                         {name}
                       </span>
                     )
@@ -423,7 +425,7 @@ function NewJob() {
                   if (unmet.length === 0) return null
                   if (previewColumns.length === 0) {
                     return (
-                      <p className="mt-2 text-xs text-red-600">
+                      <p className="mt-2 text-xs text-gray-500">
                         Run a query preview above to check if these variables
                         can be satisfied by your query columns.
                       </p>
