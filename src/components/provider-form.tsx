@@ -43,6 +43,8 @@ type ConfigField = {
   label: string
   placeholder: string
   required: boolean
+  /** Whether the field contains a secret value (default: true). Non-secret fields render as plain text. */
+  secret?: boolean
 }
 
 const CONFIG_FIELDS: Record<ProviderType, ConfigField[]> = {
@@ -52,6 +54,7 @@ const CONFIG_FIELDS: Record<ProviderType, ConfigField[]> = {
   ],
   postmark: [
     { key: 'serverToken', label: 'Server Token', placeholder: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx', required: true },
+    { key: 'senderEmail', label: 'Sender Email', placeholder: 'noreply@yourcompany.com', required: true, secret: false },
   ],
   loops: [
     { key: 'apiKey', label: 'API Key', placeholder: 'Your Loops API key', required: true },
@@ -182,7 +185,7 @@ export function ProviderForm({
           </label>
           <Input
             id={`config-${field.key}`}
-            type="password"
+            type={field.secret !== false ? 'password' : 'text'}
             value={config[field.key] ?? ''}
             onChange={(e) => handleConfigChange(field.key, e.target.value)}
             placeholder={
@@ -190,7 +193,7 @@ export function ProviderForm({
                 ? 'Paste a new value to replace, or leave blank'
                 : field.placeholder
             }
-            className="font-mono"
+            className={field.secret !== false ? 'font-mono' : undefined}
           />
         </div>
       ))}

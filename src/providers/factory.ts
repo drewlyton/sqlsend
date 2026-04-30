@@ -18,8 +18,7 @@ export function createProvider(
     case 'knock':
       return new KnockProvider(validateKnockConfig(config))
     case 'postmark':
-      validatePostmarkConfig(config)
-      return new PostmarkProvider()
+      return new PostmarkProvider(validatePostmarkConfig(config))
     case 'loops':
       return new LoopsProvider(validateLoopsConfig(config))
     default:

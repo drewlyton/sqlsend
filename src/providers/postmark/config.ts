@@ -6,6 +6,10 @@ import { z } from 'zod'
 
 export const PostmarkConfigSchema = z.object({
   serverToken: z.string().min(1, 'Server token is required'),
+  senderEmail: z
+    .string()
+    .min(1, 'Sender email is required')
+    .email('Must be a valid email address (e.g. noreply@yourcompany.com)'),
 })
 
 export type PostmarkConfig = z.infer<typeof PostmarkConfigSchema>

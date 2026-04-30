@@ -19,7 +19,10 @@ describe('createProvider factory', () => {
   })
 
   it('returns a PostmarkProvider for type "postmark"', () => {
-    const provider = createProvider('postmark', { serverToken: 'tok_test_123' })
+    const provider = createProvider('postmark', {
+      serverToken: 'tok_test_123',
+      senderEmail: 'test@example.com',
+    })
     expect(provider).toBeInstanceOf(PostmarkProvider)
   })
 
@@ -63,11 +66,27 @@ describe('createProvider factory', () => {
   })
 
   it('throws for postmark with missing serverToken', () => {
-    expect(() => createProvider('postmark', {})).toThrow()
+    expect(() =>
+      createProvider('postmark', { senderEmail: 'test@example.com' }),
+    ).toThrow()
   })
 
   it('throws for postmark with empty serverToken', () => {
-    expect(() => createProvider('postmark', { serverToken: '' })).toThrow()
+    expect(() =>
+      createProvider('postmark', { serverToken: '', senderEmail: 'test@example.com' }),
+    ).toThrow()
+  })
+
+  it('throws for postmark with missing senderEmail', () => {
+    expect(() =>
+      createProvider('postmark', { serverToken: 'tok_test_123' }),
+    ).toThrow()
+  })
+
+  it('throws for postmark with invalid senderEmail', () => {
+    expect(() =>
+      createProvider('postmark', { serverToken: 'tok_test_123', senderEmail: 'not-an-email' }),
+    ).toThrow()
   })
 
   it('throws for loops with missing apiKey', () => {
