@@ -5,6 +5,7 @@ import type {
   SendParams,
   SendResult,
   TemplateVariable,
+  TemplateInfo,
   TestResult,
   RecipientColumn,
 } from '../types'
@@ -75,6 +76,34 @@ export class KnockProvider implements SendProvider {
       success: true,
       latencyMs: Math.round(performance.now() - start),
     }
+  }
+
+  /**
+   * List all workflows from the Knock Management API.
+   */
+  async listTemplates(): Promise<TemplateInfo[]> {
+    const res = await fetch(
+      `${MANAGEMENT_API_BASE}/workflows?environment=${KNOCK_ENVIRONMENT}&limit=100`,
+      {
+        headers: { Authorization: `Bearer ${this.serviceToken}` },
+      },
+    )
+
+    if (!res.ok) {
+      const body = await res.text().catch(() => '')
+      throw new Error(
+        `Failed to list workflows (${res.status}): ${body || res.statusText}`,
+      )
+    }
+
+    const data = (await res.json()) as {
+      entries: Array<{ key: string; name: string }>
+    }
+
+    return data.entries.map((w) => ({
+      id: w.key,
+      name: w.name || w.key,
+    }))
   }
 
   /**

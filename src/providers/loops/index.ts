@@ -3,6 +3,7 @@ import type {
   SendParams,
   SendResult,
   TemplateVariable,
+  TemplateInfo,
   TestResult,
   RecipientColumn,
 } from '../types'
@@ -31,5 +32,9 @@ export class LoopsProvider implements SendProvider {
 
   async sendBatch(_params: SendParams[]): Promise<SendResult[]> {
     throw new Error('Loops provider not yet implemented')
+  }
+
+  async listTemplates(): Promise<TemplateInfo[] | null> {
+    return null
   }
 }

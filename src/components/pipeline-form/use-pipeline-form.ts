@@ -3,12 +3,14 @@ import { useMutation } from '@tanstack/react-query'
 import { previewQuery } from '#/functions/connections.functions'
 import type { QueryPreviewResult } from '#/functions/connections.functions'
 import {
+  listTemplatesFn,
   getTemplateVariablesFn,
   getRecipientColumnsFn,
 } from '#/functions/providers.functions'
 import type { RedactedConnection } from '#/functions/connections.functions'
 import type { RedactedProvider } from '#/functions/providers.functions'
 import type { ColumnSchema } from '#/connectors/types'
+import type { TemplateInfo } from '#/providers/types'
 
 export interface PipelineFormInitialValues {
   connectionId: string
@@ -102,6 +104,51 @@ export function usePipelineForm({
       .catch(() => setRecipientColumns([]))
   }, [providerId])
 
+  // --- Template list (fetched eagerly when provider changes) ---
+  const [templates, setTemplates] = useState<TemplateInfo[] | null>(null)
+  const [templatesLoading, setTemplatesLoading] = useState(false)
+  const [templatesError, setTemplatesError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!providerId) {
+      setTemplates(null)
+      setTemplatesError(null)
+      return
+    }
+
+    let cancelled = false
+    setTemplatesLoading(true)
+    setTemplatesError(null)
+
+    listTemplatesFn({ data: { providerId } })
+      .then((result) => {
+        if (cancelled) return
+        setTemplates(result)
+        // In create mode, clear templateId when switching providers
+        // (unless it's already in the new list)
+        if (mode === 'create' && templateId) {
+          if (result && !result.some((t) => t.id === templateId)) {
+            setTemplateId('')
+          }
+        }
+      })
+      .catch((err) => {
+        if (cancelled) return
+        setTemplates(null)
+        setTemplatesError(
+          err instanceof Error ? err.message : 'Failed to load templates',
+        )
+      })
+      .finally(() => {
+        if (!cancelled) setTemplatesLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [providerId])
+
   // --- Template variables ---
   const [templateVariables, setTemplateVariables] = useState<string[]>([])
 
@@ -181,6 +228,11 @@ export function usePipelineForm({
     // Mutations
     preview,
     templateVarsMutation,
+
+    // Template list
+    templates,
+    templatesLoading,
+    templatesError,
 
     // Derived
     previewColumns,

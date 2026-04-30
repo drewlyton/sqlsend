@@ -116,6 +116,9 @@ function mockSendProvider(
     getRequiredRecipientColumns() {
       return recipientCols
     },
+    async listTemplates() {
+      return null
+    },
   }
 }
 

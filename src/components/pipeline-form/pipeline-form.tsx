@@ -1,4 +1,5 @@
-import { Loader2, RefreshCw, CheckCircle, XCircle, Database, Send } from 'lucide-react'
+import { Loader2, RefreshCw, CheckCircle, XCircle, Database, Send, Play } from 'lucide-react'
+import { ServiceIcon, serviceLabel } from '#/components/service-icon'
 import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
 import { Textarea } from '#/components/ui/textarea'
@@ -66,8 +67,28 @@ export function PipelineForm({
     })
   }
 
+  const selectedConnection = connections.find((c) => c.id === form.connectionId)
+  const selectedProvider = providers.find((p) => p.id === form.providerId)
+
   return (
     <div className="space-y-6">
+      {/* Pipeline Name — first input, autofocused */}
+      <div>
+        <label htmlFor="jobName" className="mb-1.5 block text-sm font-medium text-foreground">
+          Pipeline Name <span className="text-destructive">*</span>
+        </label>
+        <Input
+          id="jobName"
+          type="text"
+          value={form.jobName}
+          onChange={(e) => form.setJobName(e.target.value)}
+          placeholder="Trial Expiring Reminder"
+          autoFocus
+        />
+      </div>
+
+      <Separator />
+
       {/* Section 1: Connection + SQL */}
       <div className="space-y-4">
         <div>
@@ -78,14 +99,23 @@ export function PipelineForm({
           <Select
             value={form.connectionId}
             onValueChange={form.setConnectionId}
+            disabled={connections.length <= 1}
           >
             <SelectTrigger className="w-full">
-              <SelectValue placeholder="Select a data source..." />
+              <SelectValue placeholder="Select a data source...">
+                {selectedConnection ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <ServiceIcon type={selectedConnection.type} size={14} />
+                    {selectedConnection.name}
+                  </span>
+                ) : undefined}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {connections.map((conn) => (
                 <SelectItem key={conn.id} value={conn.id}>
-                  {conn.name} ({conn.type})
+                  <ServiceIcon type={conn.type} size={14} />
+                  {conn.name}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -104,6 +134,20 @@ export function PipelineForm({
             rows={6}
             className="font-mono"
           />
+          <Button
+            variant="outline"
+            size="xs"
+            className="mt-2"
+            onClick={() => form.preview.mutate(form.sql)}
+            disabled={!form.connectionId || !form.sql.trim() || form.preview.isPending}
+          >
+            {form.preview.isPending ? (
+              <Loader2 className="animate-spin" data-icon="inline-start" />
+            ) : (
+              <Play data-icon="inline-start" />
+            )}
+            Run query
+          </Button>
         </div>
 
         <QueryPreview
@@ -125,14 +169,23 @@ export function PipelineForm({
           <Select
             value={form.providerId}
             onValueChange={form.setProviderId}
+            disabled={providers.length <= 1}
           >
             <SelectTrigger className="w-full">
-              <SelectValue placeholder="Select an email sender..." />
+              <SelectValue placeholder="Select an email sender...">
+                {selectedProvider ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <ServiceIcon type={selectedProvider.type} size={14} />
+                    {selectedProvider.name}
+                  </span>
+                ) : undefined}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {providers.map((p) => (
                 <SelectItem key={p.id} value={p.id}>
-                  {p.name} ({p.type})
+                  <ServiceIcon type={p.type} size={14} />
+                  {p.name}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -143,13 +196,53 @@ export function PipelineForm({
           <label htmlFor="templateId" className="mb-1.5 block text-sm font-medium text-foreground">
             Template / Workflow ID <span className="text-destructive">*</span>
           </label>
-          <Input
-            id="templateId"
-            type="text"
-            value={form.templateId}
-            onChange={(e) => form.setTemplateId(e.target.value)}
-            placeholder="e.g. trial-expiring-reminder"
-          />
+
+          {/* Select dropdown when provider supports listing templates */}
+          {form.templates ? (
+            <Select
+              value={form.templateId}
+              onValueChange={form.setTemplateId}
+              disabled={form.templatesLoading || form.templates.length === 0}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder={
+                  form.templatesLoading
+                    ? 'Loading templates...'
+                    : form.templates.length === 0
+                      ? 'No templates found'
+                      : 'Select a template...'
+                } />
+              </SelectTrigger>
+              <SelectContent>
+                {form.templates.map((t) => (
+                  <SelectItem key={t.id} value={t.id}>
+                    {t.name}{t.name !== t.id ? ` (${t.id})` : ''}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : (
+            /* Fallback text input when provider doesn't support listing */
+            <Input
+              id="templateId"
+              type="text"
+              value={form.templateId}
+              onChange={(e) => form.setTemplateId(e.target.value)}
+              placeholder="e.g. trial-expiring-reminder"
+            />
+          )}
+
+          {form.templatesLoading && (
+            <span className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Loader2 className="h-3 w-3 animate-spin" />
+              Loading templates...
+            </span>
+          )}
+          {form.templatesError && (
+            <p className="mt-1 text-xs text-destructive">
+              Failed to load templates: {form.templatesError}
+            </p>
+          )}
           {form.templateVarsMutation.isPending && (
             <span className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
               <Loader2 className="h-3 w-3 animate-spin" />
@@ -232,32 +325,17 @@ export function PipelineForm({
 
       <Separator />
 
-      {/* Section 3: Name + Schedule */}
-      <div className="space-y-4">
-        <div>
-          <label htmlFor="jobName" className="mb-1.5 block text-sm font-medium text-foreground">
-            Pipeline Name <span className="text-destructive">*</span>
-          </label>
-          <Input
-            id="jobName"
-            type="text"
-            value={form.jobName}
-            onChange={(e) => form.setJobName(e.target.value)}
-            placeholder="Trial Expiring Reminder"
-          />
-        </div>
-
-        <div>
-          <label htmlFor="schedule" className="mb-1.5 block text-sm font-medium text-foreground">
-            Schedule{' '}
-            <span className="font-normal text-muted-foreground">(optional)</span>
-          </label>
-          <SchedulePicker
-            id="schedule"
-            value={form.schedule}
-            onChange={form.setSchedule}
-          />
-        </div>
+      {/* Schedule */}
+      <div>
+        <label htmlFor="schedule" className="mb-1.5 block text-sm font-medium text-foreground">
+          Schedule{' '}
+          <span className="font-normal text-muted-foreground">(optional)</span>
+        </label>
+        <SchedulePicker
+          id="schedule"
+          value={form.schedule}
+          onChange={form.setSchedule}
+        />
       </div>
 
       {submitError && (

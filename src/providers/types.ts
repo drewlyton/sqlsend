@@ -31,6 +31,13 @@ export interface SendProvider {
    * These are validated alongside template variables in the dry-run.
    */
   getRequiredRecipientColumns(): RecipientColumn[]
+
+  /**
+   * List available templates/workflows from the provider. Returns `null` if
+   * the provider API doesn't support listing (caller should fall back to
+   * manual text input).
+   */
+  listTemplates(): Promise<TemplateInfo[] | null>
 }
 
 export type SendParams = {
@@ -73,6 +80,13 @@ export type RecipientColumn = {
   name: string
   /** Human-readable description shown in the UI. */
   description: string
+}
+
+export type TemplateInfo = {
+  /** The template/workflow key used at send time (e.g. "trial-expiring-reminder"). */
+  id: string
+  /** Human-readable display name. */
+  name: string
 }
 
 export type TestResult = {

@@ -12,7 +12,7 @@ import { createProvider } from '#/providers/factory'
 import { KnockConfigSchema } from '#/providers/knock/config'
 import { PostmarkConfigSchema } from '#/providers/postmark/config'
 import { LoopsConfigSchema } from '#/providers/loops/config'
-import type { ProviderType, TemplateVariable, RecipientColumn } from '#/providers/types'
+import type { ProviderType, TemplateVariable, TemplateInfo, RecipientColumn } from '#/providers/types'
 
 // ---------------------------------------------------------------------------
 // Serializable response types
@@ -81,6 +81,10 @@ const UpdateProviderSchema = z.object({
 const TestProviderSchema = z.object({
   type: ProviderTypeSchema,
   config: z.record(z.string(), z.unknown()),
+})
+
+const ListTemplatesSchema = z.object({
+  providerId: z.string().min(1, 'Provider ID is required'),
 })
 
 const GetTemplateVariablesSchema = z.object({
@@ -247,6 +251,26 @@ export const testSavedProviderFn = createServerFn({ method: 'POST' })
       provider.config,
     )
     return sendProvider.testConnection()
+  })
+
+/**
+ * List available templates/workflows from a saved provider. Returns the
+ * template list if the provider supports listing, or null if not.
+ */
+export const listTemplatesFn = createServerFn({ method: 'POST' })
+  .inputValidator(ListTemplatesSchema)
+  .handler(async ({ data }): Promise<TemplateInfo[] | null> => {
+    const provider = getProviderById(data.providerId)
+    if (!provider) {
+      throw new Error('Email sender not found')
+    }
+
+    const sendProvider = createProvider(
+      provider.type as ProviderType,
+      provider.config,
+    )
+
+    return await sendProvider.listTemplates()
   })
 
 /**
