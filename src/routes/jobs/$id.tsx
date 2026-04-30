@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   getJob,
@@ -9,9 +9,10 @@ import {
 import { listConnections } from '#/functions/connections.functions'
 import { listProviders } from '#/functions/providers.functions'
 import { triggerJobFn, listRunsFn } from '#/functions/runs.functions'
-import { DryRunBanner } from '#/components/dry-run-banner'
 import { RunStatusBadge } from '#/components/run-status-badge'
-import { ScheduleDisplay } from '#/components/schedule-picker'
+import { ResultsTable } from '#/components/results-table'
+
+import { ReadinessChecklist } from '#/components/readiness-checklist'
 import { BackLink } from '#/components/layout/back-link'
 import { PageHeader } from '#/components/layout/page-header'
 import { DetailGrid } from '#/components/layout/detail-grid'
@@ -19,13 +20,9 @@ import { DeleteConfirmation } from '#/components/delete-confirmation'
 import { RunConfirmation } from '#/components/run-confirmation'
 import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
+import { Separator } from '#/components/ui/separator'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '#/components/ui/tabs'
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from '#/components/ui/dropdown-menu'
+
 import {
   Table,
   TableHeader,
@@ -40,7 +37,7 @@ import {
   RefreshCw,
   Play,
   Power,
-  MoreVertical,
+
 } from 'lucide-react'
 
 import type { SerializableRun } from '#/functions/runs.functions'
@@ -148,53 +145,16 @@ function JobDetail() {
     connections.find((c) => c.id === job.connectionId)?.name ??
     'Unknown data connection'
   const providerName =
-    providers.find((p) => p.id === job.providerId)?.name ?? 'Unknown email provider'
+    providers.find((p) => p.id === job.providerId)?.name ??
+    'Unknown email provider'
 
   const dryRunResult = dryRunMutation.data ?? job.lastDryRunResult
-
-  const scheduleSummary = job.schedule
-    ? `${job.schedule}${!job.enabled ? ' (paused)' : ''}`
-    : 'Manual only'
 
   return (
     <div>
       <BackLink to="/" label="Back to Pipelines" />
 
-      <PageHeader
-        title={job.name}
-        subtitle={`${connectionName} \u00b7 ${providerName} \u00b7 ${scheduleSummary}`}
-      >
-        <Badge variant={job.enabled ? 'default' : 'secondary'}>
-          {job.enabled ? 'Enabled' : 'Disabled'}
-        </Badge>
-
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button variant="ghost" size="icon">
-                <MoreVertical className="h-4 w-4" />
-              </Button>
-            }
-          />
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              onClick={() => navigate({ to: '/jobs/$id/edit', params: { id } })}
-            >
-              <Pencil className="h-4 w-4" />
-              Edit Pipeline
-            </DropdownMenuItem>
-            {job.schedule && (
-              <DropdownMenuItem
-                onClick={() => toggleEnabledMutation.mutate(!job.enabled)}
-                disabled={toggleEnabledMutation.isPending}
-              >
-                <Power className="h-4 w-4" />
-                {job.enabled ? 'Disable Schedule' : 'Enable Schedule'}
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-
+      <PageHeader title={job.name}>
         <RunConfirmation
           jobId={id}
           templateId={job.templateId}
@@ -209,11 +169,59 @@ function JobDetail() {
         />
       </PageHeader>
 
+      {/* Action buttons */}
+      <div className="mb-6 flex flex-wrap items-center gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => navigate({ to: '/jobs/$id/edit', params: { id } })}
+        >
+          <Pencil data-icon="inline-start" />
+          Edit Pipeline
+        </Button>
+        {job.schedule && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => toggleEnabledMutation.mutate(!job.enabled)}
+            disabled={toggleEnabledMutation.isPending}
+          >
+            {toggleEnabledMutation.isPending ? (
+              <Loader2 className="animate-spin" data-icon="inline-start" />
+            ) : (
+              <Power data-icon="inline-start" />
+            )}
+            {job.enabled ? 'Disable Schedule' : 'Enable Schedule'}
+          </Button>
+        )}
+      </div>
+
+      {/* Readiness checklist — always visible */}
+      <div className="mb-6">
+        <ReadinessChecklist result={dryRunResult} />
+      </div>
+
+      {/* Details — always visible */}
+      <div className="mb-6">
+        <DetailGrid
+          items={[
+            { label: 'Connection', value: connectionName },
+            { label: 'Provider', value: providerName },
+            { label: 'Template', value: <span className="font-mono text-xs">{job.templateId}</span> },
+            { label: 'Max Rows', value: job.maxRows.toLocaleString() },
+            { label: 'Timeout', value: `${job.timeoutSeconds}s` },
+            {
+              label: 'Created',
+              value: new Date(job.createdAt).toLocaleDateString(),
+            },
+          ]}
+        />
+      </div>
+
       <Tabs defaultValue="runs">
         <TabsList>
           <TabsTrigger value="runs">Runs</TabsTrigger>
           <TabsTrigger value="config">Configuration</TabsTrigger>
-          <TabsTrigger value="settings">Settings</TabsTrigger>
         </TabsList>
 
         <TabsContent value="runs">
@@ -225,17 +233,7 @@ function JobDetail() {
             job={job}
             dryRunResult={dryRunResult}
             dryRunMutation={dryRunMutation}
-          />
-        </TabsContent>
-
-        <TabsContent value="settings">
-          <SettingsTab
-            job={job}
-            toggleEnabledMutation={toggleEnabledMutation}
             deleteMutation={deleteMutation}
-            onNavigateEdit={() =>
-              navigate({ to: '/jobs/$id/edit', params: { id } })
-            }
           />
         </TabsContent>
       </Tabs>
@@ -244,7 +242,7 @@ function JobDetail() {
 }
 
 // ---------------------------------------------------------------------------
-// Runs tab
+// Runs tab (unchanged)
 // ---------------------------------------------------------------------------
 
 function RunsTab({
@@ -258,14 +256,14 @@ function RunsTab({
 
   if (runs.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
-        No runs yet. Click "Run Now" to trigger a manual run.
+      <p className="mt-6 text-sm text-muted-foreground">
+        No runs yet. Click &ldquo;Run Now&rdquo; to trigger a manual run.
       </p>
     )
   }
 
   return (
-    <div className="rounded-lg border border-border">
+    <div className="mt-6 rounded-lg border border-border">
       <Table>
         <TableHeader>
           <TableRow>
@@ -278,7 +276,7 @@ function RunsTab({
         </TableHeader>
         <TableBody>
           {runs.slice(0, 10).map((run) => (
-             <TableRow
+            <TableRow
               key={run.id}
               className="cursor-pointer hover:bg-muted/50"
               onClick={() =>
@@ -309,21 +307,20 @@ function RunsTab({
 }
 
 // ---------------------------------------------------------------------------
-// Configuration tab
+// Configuration tab (merged config + settings)
 // ---------------------------------------------------------------------------
 
 function ConfigTab({
   job,
   dryRunResult,
   dryRunMutation,
+  deleteMutation,
 }: {
   job: {
+    id: string
     sql: string
     columnMapping: Record<string, string>
     requiredVariables: string[]
-    maxRows: number
-    timeoutSeconds: number
-    createdAt: Date
   }
   dryRunResult: SerializableDryRunResult | null
   dryRunMutation: {
@@ -332,51 +329,81 @@ function ConfigTab({
     isError: boolean
     error: Error | null
   }
+  deleteMutation: {
+    mutate: () => void
+    isPending: boolean
+  }
 }) {
   return (
-    <div className="space-y-8">
-      {/* Dry-Run */}
+    <div className="mt-6 space-y-6">
+      {/* SQL Query */}
+      <section>
+        <div className="flex items-center gap-2">
+          <h3 className="text-sm font-medium text-muted-foreground">
+            SQL Query
+          </h3>
+          <Link
+            to="/jobs/$id/edit"
+            params={{ id: job.id }}
+            className="text-muted-foreground hover:text-foreground"
+            title="Edit query"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+        <pre className="mt-2 overflow-x-auto rounded-md border border-border bg-muted p-3 font-mono text-xs">
+          {job.sql}
+        </pre>
+      </section>
+
+      {/* Sample Rows */}
       <section>
         <div className="flex items-center gap-3">
-          <h3 className="text-lg font-semibold text-foreground">
-            Dry-Run Result
+          <h3 className="text-sm font-medium text-muted-foreground">
+            Query Preview
+            {dryRunResult &&
+              !dryRunResult.error &&
+              ` (showing ${dryRunResult.sampleRows.length} of ${dryRunResult.rowCount.toLocaleString()} ${dryRunResult.rowCount === 1 ? 'row' : 'rows'})`}
           </h3>
           <Button
             variant="outline"
-            size="sm"
+            size="xs"
             onClick={() => dryRunMutation.mutate()}
             disabled={dryRunMutation.isPending}
           >
             {dryRunMutation.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" data-icon="inline-start" />
+              <Loader2 className="animate-spin" data-icon="inline-start" />
             ) : (
-              <RefreshCw className="h-4 w-4" data-icon="inline-start" />
+              <RefreshCw data-icon="inline-start" />
             )}
             Re-run
           </Button>
         </div>
 
         {dryRunMutation.isError && (
-          <div className="mt-3 rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <div className="mt-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {dryRunMutation.error instanceof Error
               ? dryRunMutation.error.message
               : 'Dry-run failed'}
           </div>
         )}
-
-        <div className="mt-4">
-          <DryRunBanner result={dryRunResult ?? null} />
+        <div className="mt-2">
+          {!dryRunResult || dryRunResult.error ? (
+            <p className="text-sm text-muted-foreground">
+              Run a dry run to preview query results.
+            </p>
+          ) : dryRunResult.sampleRows.length > 0 &&
+            dryRunResult.queryColumns.length > 0 ? (
+            <ResultsTable
+              columns={dryRunResult.queryColumns}
+              rows={dryRunResult.sampleRows}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Query returned 0 rows.
+            </p>
+          )}
         </div>
-      </section>
-
-      {/* SQL Query */}
-      <section>
-        <h3 className="text-sm font-medium text-muted-foreground">
-          SQL Query
-        </h3>
-        <pre className="mt-2 overflow-x-auto rounded border border-border bg-muted p-3 font-mono text-xs">
-          {job.sql}
-        </pre>
       </section>
 
       {/* Column Mapping */}
@@ -428,102 +455,9 @@ function ConfigTab({
         </section>
       )}
 
-      {/* Details */}
-      <section>
-        <h3 className="text-sm font-medium text-muted-foreground">Details</h3>
-        <div className="mt-2">
-          <DetailGrid
-            items={[
-              { label: 'Max Rows', value: job.maxRows.toLocaleString() },
-              { label: 'Timeout', value: `${job.timeoutSeconds}s` },
-              {
-                label: 'Created',
-                value: new Date(job.createdAt).toLocaleDateString(),
-              },
-            ]}
-          />
-        </div>
-      </section>
-    </div>
-  )
-}
+      <Separator />
 
-// ---------------------------------------------------------------------------
-// Settings tab
-// ---------------------------------------------------------------------------
-
-function SettingsTab({
-  job,
-  toggleEnabledMutation,
-  deleteMutation,
-  onNavigateEdit,
-}: {
-  job: {
-    schedule: string | null
-    enabled: boolean
-  }
-  toggleEnabledMutation: {
-    mutate: (enabled: boolean) => void
-    isPending: boolean
-  }
-  deleteMutation: {
-    mutate: () => void
-    isPending: boolean
-  }
-  onNavigateEdit: () => void
-}) {
-  return (
-    <div className="space-y-8">
-      {/* Schedule */}
-      {job.schedule && (
-        <section>
-          <h3 className="text-sm font-medium text-muted-foreground">
-            Schedule
-          </h3>
-          <div className="mt-2">
-            <ScheduleDisplay
-              expression={job.schedule}
-              enabled={job.enabled}
-              nextRunCount={3}
-            />
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            className="mt-3"
-            onClick={() => toggleEnabledMutation.mutate(!job.enabled)}
-            disabled={toggleEnabledMutation.isPending}
-          >
-            {toggleEnabledMutation.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" data-icon="inline-start" />
-            ) : (
-              <Power className="h-4 w-4" data-icon="inline-start" />
-            )}
-            {job.enabled ? 'Disable Schedule' : 'Enable Schedule'}
-          </Button>
-        </section>
-      )}
-
-      {/* Edit */}
-      <section>
-        <h3 className="text-sm font-medium text-muted-foreground">
-          Edit Pipeline
-        </h3>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Change the SQL query, column mapping, template, or schedule.
-        </p>
-        <Button
-          variant="outline"
-          size="sm"
-          className="mt-3"
-          onClick={onNavigateEdit}
-        >
-          <Pencil className="h-4 w-4" data-icon="inline-start" />
-          Edit Pipeline
-        </Button>
-      </section>
-
-      {/* Danger zone */}
+      {/* Danger Zone */}
       <section className="rounded-lg border border-destructive/30 p-4">
         <h3 className="text-sm font-medium text-destructive">Danger Zone</h3>
         <p className="mt-1 text-sm text-muted-foreground">
