@@ -50,7 +50,7 @@ function NewProvider() {
   return (
     <div className="mx-auto max-w-xl">
       <BackLink to="/settings" label="Back to Settings" />
-      <PageHeader title="New Email Provider" />
+      <PageHeader title="New Email Sender" />
       <ProviderForm
         initialValues={emptyValues}
         mode="create"
@@ -60,10 +60,10 @@ function NewProvider() {
           saveMutation.isError
             ? saveMutation.error instanceof Error
               ? saveMutation.error.message
-              : 'Failed to save email provider'
+              : 'Failed to save email sender'
             : undefined
         }
-        submitLabel="Save Email Provider"
+        submitLabel="Save Email Sender"
       />
     </div>
   )

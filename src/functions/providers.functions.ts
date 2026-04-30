@@ -120,7 +120,7 @@ export const getProvider = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<RedactedProvider> => {
     const provider = getProviderById(data.id)
     if (!provider) {
-      throw new Error('Provider not found')
+      throw new Error('Email sender not found')
     }
     return redactProvider(provider)
   })
@@ -178,7 +178,7 @@ export const updateProviderFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<RedactedProvider> => {
     const existing = getProviderById(data.id)
     if (!existing) {
-      throw new Error('Provider not found')
+      throw new Error('Email sender not found')
     }
 
     // Merge incoming config fields into the existing config.
@@ -239,7 +239,7 @@ export const testSavedProviderFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const provider = getProviderById(data.id)
     if (!provider) {
-      throw new Error('Provider not found')
+      throw new Error('Email sender not found')
     }
 
     const sendProvider = createProvider(
@@ -258,7 +258,7 @@ export const getTemplateVariablesFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<TemplateVariable[] | null> => {
     const provider = getProviderById(data.providerId)
     if (!provider) {
-      throw new Error('Provider not found')
+      throw new Error('Email sender not found')
     }
 
     const sendProvider = createProvider(
@@ -288,7 +288,7 @@ export const getRecipientColumnsFn = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<RecipientColumn[]> => {
     const provider = getProviderById(data.providerId)
     if (!provider) {
-      throw new Error('Provider not found')
+      throw new Error('Email sender not found')
     }
 
     const sendProvider = createProvider(

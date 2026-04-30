@@ -123,12 +123,12 @@ export async function dryRun(
   // 2. Load connection and provider
   const connection = d.getConnectionById(job.connectionId)
   if (!connection) {
-    return errorResult(`Connection not found: ${job.connectionId}`)
+    return errorResult(`Data source not found: ${job.connectionId}`)
   }
 
   const provider = d.getProviderById(job.providerId)
   if (!provider) {
-    return errorResult(`Provider not found: ${job.providerId}`)
+    return errorResult(`Email sender not found: ${job.providerId}`)
   }
 
   try {

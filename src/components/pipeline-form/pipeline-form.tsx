@@ -1,4 +1,4 @@
-import { Loader2, RefreshCw, CheckCircle, XCircle } from 'lucide-react'
+import { Loader2, RefreshCw, CheckCircle, XCircle, Database, Send } from 'lucide-react'
 import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
 import { Textarea } from '#/components/ui/textarea'
@@ -71,15 +71,16 @@ export function PipelineForm({
       {/* Section 1: Connection + SQL */}
       <div className="space-y-4">
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-foreground">
-            Data Connection <span className="text-destructive">*</span>
+          <label className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-foreground">
+            <Database className="h-3.5 w-3.5 text-muted-foreground" />
+            Data Source <span className="text-destructive">*</span>
           </label>
           <Select
             value={form.connectionId}
             onValueChange={form.setConnectionId}
           >
             <SelectTrigger className="w-full">
-              <SelectValue placeholder="Select a data connection..." />
+              <SelectValue placeholder="Select a data source..." />
             </SelectTrigger>
             <SelectContent>
               {connections.map((conn) => (
@@ -117,15 +118,16 @@ export function PipelineForm({
       {/* Section 2: Provider + Template */}
       <div className="space-y-4">
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-foreground">
-            Email Provider <span className="text-destructive">*</span>
+          <label className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-foreground">
+            <Send className="h-3.5 w-3.5 text-muted-foreground" />
+            Email Sender <span className="text-destructive">*</span>
           </label>
           <Select
             value={form.providerId}
             onValueChange={form.setProviderId}
           >
             <SelectTrigger className="w-full">
-              <SelectValue placeholder="Select an email provider..." />
+              <SelectValue placeholder="Select an email sender..." />
             </SelectTrigger>
             <SelectContent>
               {providers.map((p) => (

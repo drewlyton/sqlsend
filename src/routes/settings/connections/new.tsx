@@ -62,7 +62,7 @@ function NewConnection() {
   return (
     <div className="mx-auto max-w-xl">
       <BackLink to="/settings" label="Back to Settings" />
-      <PageHeader title="New Data Connection" />
+      <PageHeader title="New Data Source" />
       <ConnectionForm
         initialValues={emptyValues}
         devMode={devMode ?? false}
@@ -73,10 +73,10 @@ function NewConnection() {
           saveMutation.isError
             ? saveMutation.error instanceof Error
               ? saveMutation.error.message
-              : 'Failed to save data connection'
+              : 'Failed to save data source'
             : undefined
         }
-        submitLabel="Save Data Connection"
+        submitLabel="Save Data Source"
       />
     </div>
   )

@@ -68,7 +68,7 @@ export function ProviderForm({
   onSubmit,
   isSaving = false,
   saveError,
-  submitLabel = 'Save Email Provider',
+  submitLabel = 'Save Email Sender',
   onCancel,
 }: ProviderFormProps) {
   const [name, setName] = useState(initialValues.name)
@@ -128,7 +128,7 @@ export function ProviderForm({
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="My Knock Email Provider"
+          placeholder="My Knock Email Sender"
         />
       </div>
 

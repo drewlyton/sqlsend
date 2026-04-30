@@ -4,6 +4,7 @@ import { listConnections } from '#/functions/connections.functions'
 import { listProviders } from '#/functions/providers.functions'
 import { PageHeader } from '#/components/layout/page-header'
 import { Button } from '#/components/ui/button'
+import { Database, Send } from 'lucide-react'
 import {
   Table,
   TableBody,
@@ -46,23 +47,25 @@ function SettingsPage() {
     <div>
       <PageHeader
         title="Settings"
-        subtitle="Manage your data connections and email providers."
+        subtitle="Manage your data sources and email senders."
       />
 
       {/* Connections */}
       <div className="mt-8">
         <div className="flex items-center justify-between">
-          <h3 className="text-lg font-semibold text-foreground">
-            Data Connections
+          <h3 className="flex items-center gap-2 text-lg font-semibold text-foreground">
+            <Database className="h-4 w-4 text-muted-foreground" />
+            Data Sources
           </h3>
-          <Button size="sm" render={<Link to="/settings/connections/new" />}>
-            New Data Connection
+          <Button nativeButton={false} size="sm" render={<Link to="/settings/connections/new" />}>
+            <Database data-icon="inline-start" />
+            New Data Source
           </Button>
         </div>
 
         {connections.length === 0 ? (
           <p className="mt-4 text-sm text-muted-foreground">
-            No data connections yet. Add your first data connection to get
+            No data sources yet. Add your first data source to get
             started.
           </p>
         ) : (
@@ -105,17 +108,19 @@ function SettingsPage() {
       {/* Providers */}
       <div className="mt-10">
         <div className="flex items-center justify-between">
-          <h3 className="text-lg font-semibold text-foreground">
-            Email Providers
+          <h3 className="flex items-center gap-2 text-lg font-semibold text-foreground">
+            <Send className="h-4 w-4 text-muted-foreground" />
+            Email Senders
           </h3>
-          <Button size="sm" render={<Link to="/settings/providers/new" />}>
-            New Email Provider
+          <Button nativeButton={false} size="sm" render={<Link to="/settings/providers/new" />}>
+            <Send data-icon="inline-start" />
+            New Email Sender
           </Button>
         </div>
 
         {providers.length === 0 ? (
           <p className="mt-4 text-sm text-muted-foreground">
-            No email providers yet. Add your first email provider to get
+            No email senders yet. Add your first email sender to get
             started.
           </p>
         ) : (

@@ -99,7 +99,7 @@ describe('provider query helpers', () => {
   it('throws when updating a provider that does not exist', () => {
     expect(() => {
       queries.updateProvider('nonexistent', { name: 'Nope' })
-    }).toThrow('Provider not found: nonexistent')
+    }).toThrow('Email sender not found: nonexistent')
   })
 
   it('soft-deletes a provider so it no longer appears in get or list', () => {

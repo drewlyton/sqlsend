@@ -41,7 +41,7 @@ export function ConnectionForm({
   onSubmit,
   isSaving = false,
   saveError,
-  submitLabel = 'Save Data Connection',
+  submitLabel = 'Save Data Source',
   onCancel,
 }: ConnectionFormProps) {
   const [name, setName] = useState(initialValues.name)
@@ -102,7 +102,7 @@ export function ConnectionForm({
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="My BigQuery Data Connection"
+          placeholder="My BigQuery Data Source"
         />
       </div>
 
@@ -212,7 +212,7 @@ export function ConnectionForm({
             disabled={!isFormValid || testMutation.isPending}
           >
             {testMutation.isPending && <Loader2 className="animate-spin" data-icon="inline-start" />}
-            Test Connection
+            Test Data Source
           </Button>
         )}
 

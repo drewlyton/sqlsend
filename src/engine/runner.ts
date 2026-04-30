@@ -118,7 +118,7 @@ export async function executeRun(
   const connection = d.getConnectionById(job.connectionId)
   if (!connection) {
     d.updateRunStatus(run.id, 'failed', {
-      error: `Connection not found: ${job.connectionId}`,
+      error: `Data source not found: ${job.connectionId}`,
     })
     return
   }
@@ -126,7 +126,7 @@ export async function executeRun(
   const provider = d.getProviderById(job.providerId)
   if (!provider) {
     d.updateRunStatus(run.id, 'failed', {
-      error: `Provider not found: ${job.providerId}`,
+      error: `Email sender not found: ${job.providerId}`,
     })
     return
   }

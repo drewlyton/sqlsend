@@ -80,9 +80,9 @@ function ProviderDetail() {
   if (!provider) {
     return (
       <div className="text-center text-muted-foreground">
-        <h2 className="text-2xl font-bold text-foreground">Email Provider not found</h2>
+        <h2 className="text-2xl font-bold text-foreground">Email Sender not found</h2>
         <p className="mt-2 text-sm">
-          The email provider you're looking for doesn't exist.
+          The email sender you're looking for doesn't exist.
         </p>
       </div>
     )
@@ -97,7 +97,7 @@ function ProviderDetail() {
   if (isEditing) {
     return (
       <div className="mx-auto max-w-xl">
-        <h2 className="text-2xl font-bold text-foreground">Edit Email Provider</h2>
+        <h2 className="text-2xl font-bold text-foreground">Edit Email Sender</h2>
         <div className="mt-6">
           <ProviderForm
             initialValues={editInitialValues}
@@ -108,7 +108,7 @@ function ProviderDetail() {
               updateMutation.isError
                 ? updateMutation.error instanceof Error
                   ? updateMutation.error.message
-                  : 'Failed to update email provider'
+                  : 'Failed to update email sender'
                 : undefined
             }
             submitLabel="Save Changes"
@@ -142,15 +142,15 @@ function ProviderDetail() {
           variant="ghost"
           size="icon"
           onClick={() => setIsEditing(true)}
-          title="Edit email provider"
+          title="Edit email sender"
         >
           <Pencil className="h-4 w-4" />
         </Button>
         <DeleteConfirmation
           onConfirm={() => deleteMutation.mutate()}
           isPending={deleteMutation.isPending}
-          title="Delete Email Provider"
-          description="Are you sure you want to delete this email provider? This action cannot be undone."
+          title="Delete Email Sender"
+          description="Are you sure you want to delete this email sender? This action cannot be undone."
         />
       </PageHeader>
 

@@ -84,9 +84,9 @@ function ConnectionDetail() {
   if (!connection) {
     return (
       <div className="text-center text-muted-foreground">
-        <h2 className="text-2xl font-bold text-foreground">Data Connection not found</h2>
+        <h2 className="text-2xl font-bold text-foreground">Data Source not found</h2>
         <p className="mt-2 text-sm">
-          The data connection you're looking for doesn't exist.
+          The data source you're looking for doesn't exist.
         </p>
       </div>
     )
@@ -109,7 +109,7 @@ function ConnectionDetail() {
   if (isEditing) {
     return (
       <div className="mx-auto max-w-xl">
-        <h2 className="text-2xl font-bold text-foreground">Edit Data Connection</h2>
+        <h2 className="text-2xl font-bold text-foreground">Edit Data Source</h2>
         <div className="mt-6">
           <ConnectionForm
             initialValues={editInitialValues}
@@ -121,7 +121,7 @@ function ConnectionDetail() {
               updateMutation.isError
                 ? updateMutation.error instanceof Error
                   ? updateMutation.error.message
-                  : 'Failed to update data connection'
+                  : 'Failed to update data source'
                 : undefined
             }
             submitLabel="Save Changes"
@@ -157,7 +157,7 @@ function ConnectionDetail() {
           variant="ghost"
           size="icon"
           onClick={() => setIsEditing(true)}
-          title="Edit data connection"
+          title="Edit data source"
         >
           <Pencil className="h-4 w-4" />
         </Button>

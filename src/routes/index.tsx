@@ -60,7 +60,7 @@ function JobsList() {
   return (
     <div>
       <PageHeader title="Pipelines">
-        <Button render={<Link to="/jobs/new" />}>New Pipeline</Button>
+        <Button nativeButton={false} render={<Link to="/jobs/new" />}>New Pipeline</Button>
       </PageHeader>
 
       {jobs.length === 0 ? (
@@ -73,8 +73,8 @@ function JobsList() {
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>
-              <TableHead>Data Connection</TableHead>
-              <TableHead>Email Provider</TableHead>
+              <TableHead>Data Source</TableHead>
+              <TableHead>Email Sender</TableHead>
               <TableHead>Schedule</TableHead>
               <TableHead>Next Run</TableHead>
               <TableHead>Created</TableHead>

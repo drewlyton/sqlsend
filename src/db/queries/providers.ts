@@ -122,7 +122,7 @@ export function createProviderQueries(database: DB) {
         .all()
 
       if (rows.length === 0) {
-        throw new Error(`Provider not found: ${id}`)
+        throw new Error(`Email sender not found: ${id}`)
       }
 
       return toProvider(rows[0]!)

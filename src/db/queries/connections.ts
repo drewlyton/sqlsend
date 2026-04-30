@@ -122,7 +122,7 @@ export function createConnectionQueries(database: DB) {
         .all()
 
       if (rows.length === 0) {
-        throw new Error(`Connection not found: ${id}`)
+        throw new Error(`Data source not found: ${id}`)
       }
 
       return toConnection(rows[0]!)

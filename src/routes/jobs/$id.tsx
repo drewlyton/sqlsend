@@ -143,10 +143,10 @@ function JobDetail() {
 
   const connectionName =
     connections.find((c) => c.id === job.connectionId)?.name ??
-    'Unknown data connection'
+    'Unknown data source'
   const providerName =
     providers.find((p) => p.id === job.providerId)?.name ??
-    'Unknown email provider'
+    'Unknown email sender'
 
   const dryRunResult = dryRunMutation.data ?? job.lastDryRunResult
 
@@ -205,8 +205,8 @@ function JobDetail() {
       <div className="mb-6">
         <DetailGrid
           items={[
-            { label: 'Connection', value: connectionName },
-            { label: 'Provider', value: providerName },
+            { label: 'Data Source', value: connectionName },
+            { label: 'Email Sender', value: providerName },
             { label: 'Template', value: <span className="font-mono text-xs">{job.templateId}</span> },
             { label: 'Max Rows', value: job.maxRows.toLocaleString() },
             { label: 'Timeout', value: `${job.timeoutSeconds}s` },
