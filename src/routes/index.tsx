@@ -84,7 +84,7 @@ function JobsList() {
             {jobs.map((job) => (
               <TableRow
                 key={job.id}
-                className="cursor-pointer"
+                className="cursor-pointer hover:bg-muted/50"
                 onClick={() =>
                   navigate({ to: '/jobs/$id', params: { id: job.id } })
                 }

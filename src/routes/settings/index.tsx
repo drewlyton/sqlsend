@@ -79,7 +79,7 @@ function SettingsPage() {
                 {connections.map((conn) => (
                   <TableRow
                     key={conn.id}
-                    className="cursor-pointer"
+                    className="cursor-pointer hover:bg-muted/50"
                     onClick={() =>
                       navigate({
                         to: '/settings/connections/$id',
@@ -132,7 +132,7 @@ function SettingsPage() {
                 {providers.map((prov) => (
                   <TableRow
                     key={prov.id}
-                    className="cursor-pointer"
+                    className="cursor-pointer hover:bg-muted/50"
                     onClick={() =>
                       navigate({
                         to: '/settings/providers/$id',

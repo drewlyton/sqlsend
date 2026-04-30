@@ -276,9 +276,9 @@ function RunsTab({
         </TableHeader>
         <TableBody>
           {runs.slice(0, 10).map((run) => (
-            <TableRow
+             <TableRow
               key={run.id}
-              className="cursor-pointer"
+              className="cursor-pointer hover:bg-muted/50"
               onClick={() =>
                 navigate({
                   to: '/jobs/$id/runs/$runId',

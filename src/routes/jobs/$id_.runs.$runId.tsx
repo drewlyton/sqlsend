@@ -398,7 +398,7 @@ function ResultsTable({ results }: { results: RowResult[] }) {
             <>
               <TableRow
                 key={result.rowIndex}
-                className={result.error ? 'cursor-pointer' : ''}
+                className={result.error ? 'cursor-pointer hover:bg-muted/50' : ''}
                 onClick={() =>
                   result.error &&
                   setExpandedRow(
