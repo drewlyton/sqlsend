@@ -101,7 +101,7 @@ describe('connection query helpers', () => {
   it('throws when updating a connection that does not exist', () => {
     expect(() => {
       queries.updateConnection('nonexistent', { name: 'Nope' })
-    }).toThrow('Connection not found: nonexistent')
+    }).toThrow('Data source not found: nonexistent')
   })
 
   it('soft-deletes a connection so it no longer appears in get or list', () => {

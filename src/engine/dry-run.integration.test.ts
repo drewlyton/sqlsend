@@ -286,7 +286,7 @@ describe('dryRun integration', () => {
     )
 
     expect(result.valid).toBe(false)
-    expect(result.error).toBe('Connection not found: missing-conn')
+    expect(result.error).toBe('Data source not found: missing-conn')
   })
 
   it('returns an error result when the provider is not found', async () => {
@@ -298,7 +298,7 @@ describe('dryRun integration', () => {
     )
 
     expect(result.valid).toBe(false)
-    expect(result.error).toBe('Provider not found: missing-prov')
+    expect(result.error).toBe('Email sender not found: missing-prov')
   })
 
   it('handles column mapping where column names differ from variable names', async () => {
