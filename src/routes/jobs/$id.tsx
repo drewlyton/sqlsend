@@ -16,6 +16,7 @@ import { BackLink } from '#/components/layout/back-link'
 import { PageHeader } from '#/components/layout/page-header'
 import { DetailGrid } from '#/components/layout/detail-grid'
 import { DeleteConfirmation } from '#/components/delete-confirmation'
+import { RunConfirmation } from '#/components/run-confirmation'
 import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '#/components/ui/tabs'
@@ -194,17 +195,18 @@ function JobDetail() {
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <Button
-          onClick={() => triggerMutation.mutate()}
-          disabled={triggerMutation.isPending}
-        >
-          {triggerMutation.isPending ? (
-            <Loader2 className="h-4 w-4 animate-spin" data-icon="inline-start" />
-          ) : (
-            <Play className="h-4 w-4" data-icon="inline-start" />
-          )}
-          Run Now
-        </Button>
+        <RunConfirmation
+          jobId={id}
+          templateId={job.templateId}
+          onConfirm={() => triggerMutation.mutate()}
+          isPending={triggerMutation.isPending}
+          trigger={
+            <Button>
+              <Play className="h-4 w-4" data-icon="inline-start" />
+              Run Now
+            </Button>
+          }
+        />
       </PageHeader>
 
       <Tabs defaultValue="runs">

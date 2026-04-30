@@ -10,7 +10,9 @@ import { TanStackDevtools } from '@tanstack/react-devtools'
 import { redirect } from '@tanstack/react-router'
 import { Loader2 } from 'lucide-react'
 
-import { Sidebar } from '#/components/layout/sidebar'
+import { AppSidebar } from '#/components/layout/sidebar'
+import { SidebarProvider, SidebarInset } from '#/components/ui/sidebar'
+import { TooltipProvider } from '#/components/ui/tooltip'
 import TanStackQueryDevtools from '../integrations/tanstack-query/devtools'
 import { getAuthStatus } from '../functions/auth.functions'
 
@@ -91,12 +93,14 @@ function RootComponent() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
-      <Sidebar />
-      <main className="flex-1 p-6 md:p-8">
-        <Outlet />
-      </main>
-    </div>
+    <SidebarProvider className="h-svh">
+      <AppSidebar />
+      <SidebarInset className="overflow-y-auto">
+        <div className="p-6 md:p-8">
+          <Outlet />
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
   )
 }
 
@@ -107,7 +111,9 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body className="bg-background text-foreground antialiased">
-        {children}
+        <TooltipProvider>
+          {children}
+        </TooltipProvider>
         <TanStackDevtools
           config={{ position: 'bottom-right' }}
           plugins={[

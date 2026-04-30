@@ -1,13 +1,25 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Plus, Settings, Zap } from 'lucide-react'
-import { Separator } from '#/components/ui/separator'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuItem,
+  SidebarMenuButton,
+  SidebarMenuSub,
+  SidebarMenuSubItem,
+  SidebarMenuSubButton,
+  SidebarSeparator,
+} from '#/components/ui/sidebar'
 import { listJobs } from '#/functions/jobs.functions'
 
 /** Max jobs to show in the sidebar before showing "View all". */
 const SIDEBAR_JOB_LIMIT = 10
 
-export function Sidebar() {
+export function AppSidebar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
 
   const { data: jobs = [] } = useQuery({
@@ -19,82 +31,88 @@ export function Sidebar() {
   const hasMore = jobs.length > SIDEBAR_JOB_LIMIT
 
   return (
-    <aside className="shrink-0 border-b border-border bg-sidebar px-4 py-6 md:w-56 md:border-b-0 md:border-r md:py-8">
-      <nav className="text-sm">
-        {/* Pipelines section */}
-        <div>
-          <Link
-            to="/"
-            className="flex items-center gap-2 rounded-md px-2 py-1.5 font-medium text-sidebar-foreground hover:bg-sidebar-accent"
-            activeProps={{
-              className:
-                'flex items-center gap-2 rounded-md px-2 py-1.5 font-medium text-sidebar-foreground bg-sidebar-accent',
-            }}
-            activeOptions={{ exact: true }}
-          >
-            <Zap className="h-4 w-4" />
-            Pipelines
-          </Link>
-
-          {/* Individual pipeline links */}
-          <div className="mt-1 flex flex-col gap-0.5">
-            {visibleJobs.map((job) => {
-              const isActive =
-                pathname === `/jobs/${job.id}` ||
-                pathname.startsWith(`/jobs/${job.id}/`)
-
-              return (
-                <Link
-                  key={job.id}
-                  to="/jobs/$id"
-                  params={{ id: job.id }}
-                  className={`truncate rounded-md px-2 py-1 text-xs ${
-                    isActive
-                      ? 'bg-sidebar-accent font-medium text-sidebar-foreground'
-                      : 'text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground'
-                  }`}
-                >
-                  {job.name}
-                </Link>
-              )
-            })}
-
-            {hasMore && (
-              <Link
-                to="/"
-                className="px-2 py-1 text-xs text-muted-foreground hover:text-sidebar-foreground"
+    <Sidebar collapsible="none">
+      <SidebarContent>
+        {/* Pipelines */}
+        <SidebarGroup>
+          <SidebarGroupLabel>Pipelines</SidebarGroupLabel>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                render={<Link to="/" />}
+                isActive={pathname === '/'}
               >
-                View all &rarr;
-              </Link>
-            )}
+                <Zap />
+                <span>All Pipelines</span>
+              </SidebarMenuButton>
 
-            <Link
-              to="/jobs/new"
-              className="mt-0.5 flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
-            >
-              <Plus className="h-3 w-3" />
-              New Pipeline
-            </Link>
-          </div>
-        </div>
+              {visibleJobs.length > 0 && (
+                <SidebarMenuSub>
+                  {visibleJobs.map((job) => {
+                    const isActive =
+                      pathname === `/jobs/${job.id}` ||
+                      pathname.startsWith(`/jobs/${job.id}/`)
 
-        <Separator className="my-4" />
+                    return (
+                      <SidebarMenuSubItem key={job.id}>
+                        <SidebarMenuSubButton
+                          render={
+                            <Link to="/jobs/$id" params={{ id: job.id }} />
+                          }
+                          isActive={isActive}
+                        >
+                          <span>{job.name}</span>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                    )
+                  })}
 
-        {/* Settings link */}
-        <div>
-          <Link
-            to="/settings"
-            className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sidebar-foreground hover:bg-sidebar-accent"
-            activeProps={{
-              className:
-                'flex items-center gap-2 rounded-md px-2 py-1.5 font-medium text-sidebar-foreground bg-sidebar-accent',
-            }}
-          >
-            <Settings className="h-4 w-4" />
-            Settings
-          </Link>
-        </div>
-      </nav>
-    </aside>
+                  {hasMore && (
+                    <SidebarMenuSubItem>
+                      <SidebarMenuSubButton
+                        render={<Link to="/" />}
+                        size="sm"
+                      >
+                        <span className="text-muted-foreground">
+                          View all &rarr;
+                        </span>
+                      </SidebarMenuSubButton>
+                    </SidebarMenuSubItem>
+                  )}
+                </SidebarMenuSub>
+              )}
+            </SidebarMenuItem>
+
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                render={<Link to="/jobs/new" />}
+                isActive={pathname === '/jobs/new'}
+              >
+                <Plus />
+                <span>New Pipeline</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarGroup>
+
+        <SidebarSeparator />
+
+        {/* Settings */}
+        <SidebarGroup>
+          <SidebarGroupLabel>Settings</SidebarGroupLabel>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                render={<Link to="/settings" />}
+                isActive={pathname.startsWith('/settings')}
+              >
+                <Settings />
+                <span>Settings</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarGroup>
+      </SidebarContent>
+    </Sidebar>
   )
 }
