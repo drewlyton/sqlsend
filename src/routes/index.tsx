@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { listJobs } from '#/functions/jobs.functions'
 import { listConnections } from '#/functions/connections.functions'
 import { listProviders } from '#/functions/providers.functions'
-import { getNextRunTime } from '#/components/schedule-picker'
+import { getNextRunTime, describeCron } from '#/components/schedule-picker'
+import { Zap, Plus, Database, Send, Clock, CalendarClock } from 'lucide-react'
 import { PageHeader } from '#/components/layout/page-header'
 import { EmptyState } from '#/components/layout/empty-state'
 import { Button } from '#/components/ui/button'
@@ -59,8 +60,11 @@ function JobsList() {
 
   return (
     <div>
-      <PageHeader title="Pipelines">
-        <Button nativeButton={false} render={<Link to="/jobs/new" />}>New Pipeline</Button>
+      <PageHeader title={<><Zap className="inline h-5 w-5 text-muted-foreground" /> Pipelines</>}>
+        <Button nativeButton={false} render={<Link to="/jobs/new" />}>
+          <Plus data-icon="inline-start" />
+          New Pipeline
+        </Button>
       </PageHeader>
 
       {jobs.length === 0 ? (
@@ -73,11 +77,10 @@ function JobsList() {
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>
-              <TableHead>Data Source</TableHead>
-              <TableHead>Email Sender</TableHead>
-              <TableHead>Schedule</TableHead>
-              <TableHead>Next Run</TableHead>
-              <TableHead>Created</TableHead>
+              <TableHead><Database className="inline h-3.5 w-3.5 text-muted-foreground" /> Data Source</TableHead>
+              <TableHead><Send className="inline h-3.5 w-3.5 text-muted-foreground" /> Email Sender</TableHead>
+              <TableHead><Clock className="inline h-3.5 w-3.5 text-muted-foreground" /> Schedule</TableHead>
+              <TableHead><CalendarClock className="inline h-3.5 w-3.5 text-muted-foreground" /> Next Run</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -104,16 +107,9 @@ function JobsList() {
                 </TableCell>
                 <TableCell>
                   {job.schedule ? (
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs">{job.schedule}</span>
-                      {!job.enabled && (
-                        <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                          Paused
-                        </span>
-                      )}
-                    </div>
+                    <span className="text-sm">{describeCron(job.schedule)}</span>
                   ) : (
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-sm text-muted-foreground">
                       Manual
                     </span>
                   )}
@@ -131,12 +127,13 @@ function JobsList() {
                           })
                         : '\u2014'
                     })()
+                  ) : job.schedule && !job.enabled ? (
+                    <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                      Paused
+                    </span>
                   ) : (
                     <span className="text-muted-foreground/50">&mdash;</span>
                   )}
-                </TableCell>
-                <TableCell className="text-muted-foreground">
-                  {new Date(job.createdAt).toLocaleDateString()}
                 </TableCell>
               </TableRow>
             ))}

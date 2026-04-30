@@ -159,7 +159,7 @@ function parseCron(expression: string): ParsedCron {
  * Generate a human-readable description of a cron expression.
  * Covers common patterns; falls back to the raw expression for complex ones.
  */
-function describeCron(expr: string): string {
+export function describeCron(expr: string): string {
   const parts = expr.trim().split(/\s+/)
   if (parts.length < 5 || parts.length > 6) return expr
 

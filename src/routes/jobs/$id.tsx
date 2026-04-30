@@ -1,27 +1,27 @@
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getJob,
   updateJobFn,
   dryRunJobFn,
   deleteJobFn,
-} from '#/functions/jobs.functions'
-import { listConnections } from '#/functions/connections.functions'
-import { listProviders } from '#/functions/providers.functions'
-import { triggerJobFn, listRunsFn } from '#/functions/runs.functions'
-import { RunStatusBadge } from '#/components/run-status-badge'
-import { ResultsTable } from '#/components/results-table'
+} from "#/functions/jobs.functions";
+import { listConnections } from "#/functions/connections.functions";
+import { listProviders } from "#/functions/providers.functions";
+import { triggerJobFn, listRunsFn } from "#/functions/runs.functions";
+import { RunStatusBadge } from "#/components/run-status-badge";
+import { ResultsTable } from "#/components/results-table";
 
-import { ReadinessChecklist } from '#/components/readiness-checklist'
-import { BackLink } from '#/components/layout/back-link'
-import { PageHeader } from '#/components/layout/page-header'
-import { DetailGrid } from '#/components/layout/detail-grid'
-import { DeleteConfirmation } from '#/components/delete-confirmation'
-import { RunConfirmation } from '#/components/run-confirmation'
-import { Badge } from '#/components/ui/badge'
-import { Button } from '#/components/ui/button'
-import { Separator } from '#/components/ui/separator'
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '#/components/ui/tabs'
+import { ReadinessChecklist } from "#/components/readiness-checklist";
+import { BackLink } from "#/components/layout/back-link";
+import { PageHeader } from "#/components/layout/page-header";
+import { DetailGrid } from "#/components/layout/detail-grid";
+import { DeleteConfirmation } from "#/components/delete-confirmation";
+import { RunConfirmation } from "#/components/run-confirmation";
+import { Badge } from "#/components/ui/badge";
+import { Button } from "#/components/ui/button";
+import { Separator } from "#/components/ui/separator";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "#/components/ui/tabs";
 
 import {
   Table,
@@ -30,103 +30,95 @@ import {
   TableHead,
   TableRow,
   TableCell,
-} from '#/components/ui/table'
-import {
-  Loader2,
-  Pencil,
-  RefreshCw,
-  Play,
-  Power,
+} from "#/components/ui/table";
+import { Loader2, Pencil, RefreshCw, Play, Power, Send } from "lucide-react";
 
-} from 'lucide-react'
+import type { SerializableRun } from "#/functions/runs.functions";
+import type { SerializableDryRunResult } from "#/functions/jobs.functions";
 
-import type { SerializableRun } from '#/functions/runs.functions'
-import type { SerializableDryRunResult } from '#/functions/jobs.functions'
-
-export const Route = createFileRoute('/jobs/$id')({
+export const Route = createFileRoute("/jobs/$id")({
   loader: async ({ context, params }) => {
     await Promise.all([
       context.queryClient.ensureQueryData({
-        queryKey: ['jobs', params.id],
+        queryKey: ["jobs", params.id],
         queryFn: () => getJob({ data: { id: params.id } }),
       }),
       context.queryClient.ensureQueryData({
-        queryKey: ['connections'],
+        queryKey: ["connections"],
         queryFn: () => listConnections(),
       }),
       context.queryClient.ensureQueryData({
-        queryKey: ['providers'],
+        queryKey: ["providers"],
         queryFn: () => listProviders(),
       }),
       context.queryClient.ensureQueryData({
-        queryKey: ['jobs', params.id, 'runs'],
+        queryKey: ["jobs", params.id, "runs"],
         queryFn: () => listRunsFn({ data: { jobId: params.id } }),
       }),
-    ])
+    ]);
   },
   component: JobDetail,
-})
+});
 
 // ---------------------------------------------------------------------------
 // Main component
 // ---------------------------------------------------------------------------
 
 function JobDetail() {
-  const { id } = Route.useParams()
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
+  const { id } = Route.useParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const { data: job } = useQuery({
-    queryKey: ['jobs', id],
+    queryKey: ["jobs", id],
     queryFn: () => getJob({ data: { id } }),
-  })
+  });
 
   const { data: connections = [] } = useQuery({
-    queryKey: ['connections'],
+    queryKey: ["connections"],
     queryFn: () => listConnections(),
-  })
+  });
 
   const { data: providers = [] } = useQuery({
-    queryKey: ['providers'],
+    queryKey: ["providers"],
     queryFn: () => listProviders(),
-  })
+  });
 
   const { data: recentRuns = [] } = useQuery({
-    queryKey: ['jobs', id, 'runs'],
+    queryKey: ["jobs", id, "runs"],
     queryFn: () => listRunsFn({ data: { jobId: id } }),
-  })
+  });
 
   const triggerMutation = useMutation({
     mutationFn: () => triggerJobFn({ data: { jobId: id } }),
     onSuccess: async (run) => {
-      await queryClient.invalidateQueries({ queryKey: ['jobs', id, 'runs'] })
-      navigate({ to: '/jobs/$id/runs/$runId', params: { id, runId: run.id } })
+      await queryClient.invalidateQueries({ queryKey: ["jobs", id, "runs"] });
+      navigate({ to: "/jobs/$id/runs/$runId", params: { id, runId: run.id } });
     },
-  })
+  });
 
   const dryRunMutation = useMutation({
     mutationFn: () => dryRunJobFn({ data: { id } }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['jobs', id] })
+      await queryClient.invalidateQueries({ queryKey: ["jobs", id] });
     },
-  })
+  });
 
   const toggleEnabledMutation = useMutation({
-    mutationFn: (enabled: boolean) =>
-      updateJobFn({ data: { id, enabled } }),
+    mutationFn: (enabled: boolean) => updateJobFn({ data: { id, enabled } }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['jobs', id] })
-      await queryClient.invalidateQueries({ queryKey: ['jobs'] })
+      await queryClient.invalidateQueries({ queryKey: ["jobs", id] });
+      await queryClient.invalidateQueries({ queryKey: ["jobs"] });
     },
-  })
+  });
 
   const deleteMutation = useMutation({
     mutationFn: () => deleteJobFn({ data: { id } }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['jobs'] })
-      navigate({ to: '/' })
+      await queryClient.invalidateQueries({ queryKey: ["jobs"] });
+      navigate({ to: "/" });
     },
-  })
+  });
 
   if (!job) {
     return (
@@ -138,17 +130,17 @@ function JobDetail() {
           The pipeline you're looking for doesn't exist.
         </p>
       </div>
-    )
+    );
   }
 
   const connectionName =
     connections.find((c) => c.id === job.connectionId)?.name ??
-    'Unknown data source'
+    "Unknown data source";
   const providerName =
     providers.find((p) => p.id === job.providerId)?.name ??
-    'Unknown email sender'
+    "Unknown email sender";
 
-  const dryRunResult = dryRunMutation.data ?? job.lastDryRunResult
+  const dryRunResult = dryRunMutation.data ?? job.lastDryRunResult;
 
   return (
     <div>
@@ -162,8 +154,8 @@ function JobDetail() {
           isPending={triggerMutation.isPending}
           trigger={
             <Button>
-              <Play className="h-4 w-4" data-icon="inline-start" />
-              Run Now
+              <Send className="h-4 w-4" data-icon="inline-start" />
+              Send Now
             </Button>
           }
         />
@@ -174,7 +166,7 @@ function JobDetail() {
         <Button
           variant="outline"
           size="sm"
-          onClick={() => navigate({ to: '/jobs/$id/edit', params: { id } })}
+          onClick={() => navigate({ to: "/jobs/$id/edit", params: { id } })}
         >
           <Pencil data-icon="inline-start" />
           Edit Pipeline
@@ -191,7 +183,7 @@ function JobDetail() {
             ) : (
               <Power data-icon="inline-start" />
             )}
-            {job.enabled ? 'Disable Schedule' : 'Enable Schedule'}
+            {job.enabled ? "Disable Schedule" : "Enable Schedule"}
           </Button>
         )}
       </div>
@@ -205,13 +197,18 @@ function JobDetail() {
       <div className="mb-6">
         <DetailGrid
           items={[
-            { label: 'Data Source', value: connectionName },
-            { label: 'Email Sender', value: providerName },
-            { label: 'Template', value: <span className="font-mono text-xs">{job.templateId}</span> },
-            { label: 'Max Rows', value: job.maxRows.toLocaleString() },
-            { label: 'Timeout', value: `${job.timeoutSeconds}s` },
+            { label: "Data Source", value: connectionName },
+            { label: "Email Sender", value: providerName },
             {
-              label: 'Created',
+              label: "Template",
+              value: (
+                <span className="font-mono text-xs">{job.templateId}</span>
+              ),
+            },
+            { label: "Max Rows", value: job.maxRows.toLocaleString() },
+            { label: "Timeout", value: `${job.timeoutSeconds}s` },
+            {
+              label: "Created",
               value: new Date(job.createdAt).toLocaleDateString(),
             },
           ]}
@@ -238,28 +235,22 @@ function JobDetail() {
         </TabsContent>
       </Tabs>
     </div>
-  )
+  );
 }
 
 // ---------------------------------------------------------------------------
 // Runs tab (unchanged)
 // ---------------------------------------------------------------------------
 
-function RunsTab({
-  jobId,
-  runs,
-}: {
-  jobId: string
-  runs: SerializableRun[]
-}) {
-  const navigate = useNavigate()
+function RunsTab({ jobId, runs }: { jobId: string; runs: SerializableRun[] }) {
+  const navigate = useNavigate();
 
   if (runs.length === 0) {
     return (
       <p className="mt-6 text-sm text-muted-foreground">
         No runs yet. Click &ldquo;Run Now&rdquo; to trigger a manual run.
       </p>
-    )
+    );
   }
 
   return (
@@ -281,7 +272,7 @@ function RunsTab({
               className="cursor-pointer hover:bg-muted/50"
               onClick={() =>
                 navigate({
-                  to: '/jobs/$id/runs/$runId',
+                  to: "/jobs/$id/runs/$runId",
                   params: { id: jobId, runId: run.id },
                 })
               }
@@ -303,7 +294,7 @@ function RunsTab({
         </TableBody>
       </Table>
     </div>
-  )
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -317,22 +308,22 @@ function ConfigTab({
   deleteMutation,
 }: {
   job: {
-    id: string
-    sql: string
-    columnMapping: Record<string, string>
-    requiredVariables: string[]
-  }
-  dryRunResult: SerializableDryRunResult | null
+    id: string;
+    sql: string;
+    columnMapping: Record<string, string>;
+    requiredVariables: string[];
+  };
+  dryRunResult: SerializableDryRunResult | null;
   dryRunMutation: {
-    mutate: () => void
-    isPending: boolean
-    isError: boolean
-    error: Error | null
-  }
+    mutate: () => void;
+    isPending: boolean;
+    isError: boolean;
+    error: Error | null;
+  };
   deleteMutation: {
-    mutate: () => void
-    isPending: boolean
-  }
+    mutate: () => void;
+    isPending: boolean;
+  };
 }) {
   return (
     <div className="mt-6 space-y-6">
@@ -363,7 +354,7 @@ function ConfigTab({
             Query Preview
             {dryRunResult &&
               !dryRunResult.error &&
-              ` (showing ${dryRunResult.sampleRows.length} of ${dryRunResult.rowCount.toLocaleString()} ${dryRunResult.rowCount === 1 ? 'row' : 'rows'})`}
+              ` (showing ${dryRunResult.sampleRows.length} of ${dryRunResult.rowCount.toLocaleString()} ${dryRunResult.rowCount === 1 ? "row" : "rows"})`}
           </h3>
           <Button
             variant="outline"
@@ -384,7 +375,7 @@ function ConfigTab({
           <div className="mt-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {dryRunMutation.error instanceof Error
               ? dryRunMutation.error.message
-              : 'Dry-run failed'}
+              : "Dry-run failed"}
           </div>
         )}
         <div className="mt-2">
@@ -421,18 +412,16 @@ function ConfigTab({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {Object.entries(job.columnMapping).map(
-                  ([column, variable]) => (
-                    <TableRow key={column}>
-                      <TableCell className="font-mono text-xs">
-                        {column}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs">
-                        {String(variable)}
-                      </TableCell>
-                    </TableRow>
-                  ),
-                )}
+                {Object.entries(job.columnMapping).map(([column, variable]) => (
+                  <TableRow key={column}>
+                    <TableCell className="font-mono text-xs">
+                      {column}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">
+                      {String(variable)}
+                    </TableCell>
+                  </TableRow>
+                ))}
               </TableBody>
             </Table>
           </div>
@@ -474,5 +463,5 @@ function ConfigTab({
         </div>
       </section>
     </div>
-  )
+  );
 }

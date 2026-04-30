@@ -12,6 +12,7 @@ import {
   type ProviderFormValues,
 } from '#/components/provider-form'
 import type { ProviderType } from '#/providers/types'
+import { ServiceBadge } from '#/components/service-icon'
 import { BackLink } from '#/components/layout/back-link'
 import { PageHeader } from '#/components/layout/page-header'
 import { DetailGrid } from '#/components/layout/detail-grid'
@@ -123,7 +124,7 @@ function ProviderDetail() {
   }
 
   const detailItems = [
-    { label: 'Type', value: <span className="capitalize">{provider.type}</span> },
+    { label: 'Type', value: <ServiceBadge type={provider.type} size={14} /> },
     ...Object.entries(provider.config).map(([key, value]) => ({
       label: key,
       value: <span className="font-mono text-xs">{String(value)}</span>,

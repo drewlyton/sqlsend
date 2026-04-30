@@ -4,7 +4,8 @@ import { listConnections } from '#/functions/connections.functions'
 import { listProviders } from '#/functions/providers.functions'
 import { PageHeader } from '#/components/layout/page-header'
 import { Button } from '#/components/ui/button'
-import { Database, Send } from 'lucide-react'
+import { Database, Send, Plus } from 'lucide-react'
+import { ServiceBadge } from '#/components/service-icon'
 import {
   Table,
   TableBody,
@@ -58,7 +59,7 @@ function SettingsPage() {
             Data Sources
           </h3>
           <Button nativeButton={false} size="sm" render={<Link to="/settings/connections/new" />}>
-            <Database data-icon="inline-start" />
+            <Plus data-icon="inline-start" />
             New Data Source
           </Button>
         </div>
@@ -93,7 +94,7 @@ function SettingsPage() {
                     <TableCell className="font-medium text-primary">
                       {conn.name}
                     </TableCell>
-                    <TableCell className="capitalize">{conn.type}</TableCell>
+                    <TableCell><ServiceBadge type={conn.type} size={14} /></TableCell>
                     <TableCell className="text-muted-foreground">
                       {new Date(conn.createdAt).toLocaleDateString()}
                     </TableCell>
@@ -113,7 +114,7 @@ function SettingsPage() {
             Email Senders
           </h3>
           <Button nativeButton={false} size="sm" render={<Link to="/settings/providers/new" />}>
-            <Send data-icon="inline-start" />
+            <Plus data-icon="inline-start" />
             New Email Sender
           </Button>
         </div>
@@ -148,7 +149,7 @@ function SettingsPage() {
                     <TableCell className="font-medium text-primary">
                       {prov.name}
                     </TableCell>
-                    <TableCell className="capitalize">{prov.type}</TableCell>
+                    <TableCell><ServiceBadge type={prov.type} size={14} /></TableCell>
                     <TableCell className="text-muted-foreground">
                       {new Date(prov.createdAt).toLocaleDateString()}
                     </TableCell>
