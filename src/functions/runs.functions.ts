@@ -1,5 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
+import { existsSync } from 'node:fs'
 import { z } from 'zod'
+import { ZipFile } from 'yazl'
 import {
   insertRun,
   getRunById,
@@ -7,6 +9,7 @@ import {
   getRunsByJobId,
   readRunResults,
   updateRunStatus,
+  getRunResultFilePath,
 } from '#/db/queries/runs'
 import { getJobById } from '#/db/queries/jobs'
 import type { Run, RunDetails } from '#/db/queries/runs'
@@ -174,4 +177,57 @@ export const getRunResultsFn = createServerFn({ method: 'GET' })
       data.statusFilter,
     )
     return { results, total, offset: data.offset, limit: data.limit }
+  })
+
+/** Response shape for the zipped log download. */
+export type DownloadRunLogResponse = {
+  /** Base64-encoded zip file content. */
+  data: string
+  /** Suggested filename for the download. */
+  fileName: string
+}
+
+/**
+ * Collect a yazl ZipFile's output stream into a single Buffer.
+ */
+function collectZip(filePath: string, entryName: string): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const zipfile = new ZipFile()
+    zipfile.addFile(filePath, entryName)
+    zipfile.end()
+
+    const chunks: Buffer[] = []
+    zipfile.outputStream.on('data', (chunk) => chunks.push(chunk as Buffer))
+    zipfile.outputStream.on('end', () => resolve(Buffer.concat(chunks)))
+    zipfile.outputStream.on('error', reject)
+  })
+}
+
+/**
+ * Download the raw NDJSON log for a run as a zip file, base64-encoded.
+ */
+export const downloadRunLogFn = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) => {
+    if (
+      !data ||
+      typeof data !== 'object' ||
+      !('runId' in data) ||
+      typeof (data as { runId: unknown }).runId !== 'string'
+    ) {
+      throw new Error('runId is required')
+    }
+    return { runId: (data as { runId: string }).runId }
+  })
+  .handler(async ({ data }): Promise<DownloadRunLogResponse> => {
+    const filePath = getRunResultFilePath(data.runId)
+    if (!filePath || !existsSync(filePath)) {
+      throw new Error('No log file found for this run')
+    }
+
+    const zipData = await collectZip(filePath, 'results.ndjson')
+
+    return {
+      data: zipData.toString('base64'),
+      fileName: `run-${data.runId}.zip`,
+    }
   })

@@ -424,6 +424,19 @@ export function createRunQueries(database: DB) {
         .where(eq(runResultFiles.runId, runId))
         .run()
     },
+
+    /**
+     * Get the file path for a run's result file. Returns null if no result file exists.
+     */
+    getRunResultFilePath(runId: string): string | null {
+      const rows = database
+        .select({ filePath: runResultFiles.filePath })
+        .from(runResultFiles)
+        .where(eq(runResultFiles.runId, runId))
+        .all()
+
+      return rows.length > 0 ? rows[0]!.filePath : null
+    },
   }
 }
 
@@ -445,3 +458,4 @@ export const readRunResults = queries.readRunResults
 export const finalizeRunResults = queries.finalizeRunResults
 export const getExpiredResultFiles = queries.getExpiredResultFiles
 export const deleteResultFileRecord = queries.deleteResultFileRecord
+export const getRunResultFilePath = queries.getRunResultFilePath

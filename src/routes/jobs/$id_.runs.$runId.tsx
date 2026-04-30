@@ -5,6 +5,7 @@ import {
   getRunFn,
   cancelRunFn,
   getRunResultsFn,
+  downloadRunLogFn,
 } from '#/functions/runs.functions'
 import type { SerializableRunDetails } from '#/functions/runs.functions'
 import type { RowResult, RowStatusFilter } from '#/db/queries/files'
@@ -15,6 +16,7 @@ import {
   XCircle,
   ChevronDown,
   ChevronRight,
+  Download,
 } from 'lucide-react'
 
 export const Route = createFileRoute('/jobs/$id_/runs/$runId')({
@@ -220,16 +222,21 @@ function RunDetail() {
                 ({totalResults} total)
               </span>
             </h3>
+            <DownloadLogButton runId={runId} />
           </div>
 
           {/* Status filter tabs */}
           <div className="mt-3 flex gap-1 rounded-lg border border-gray-200 bg-gray-50 p-1">
             {(
               [
-                { value: undefined, label: 'All' },
-                { value: 'sent' as const, label: 'Sent' },
-                { value: 'failed' as const, label: 'Failed' },
-                { value: 'skipped' as const, label: 'Skipped' },
+                { value: undefined, label: 'All', count: run.sendAttempted },
+                { value: 'sent' as const, label: 'Sent', count: run.sendSucceeded },
+                { value: 'failed' as const, label: 'Failed', count: run.sendFailed },
+                {
+                  value: 'skipped' as const,
+                  label: 'Skipped',
+                  count: run.sendAttempted - run.sendSucceeded - run.sendFailed,
+                },
               ] as const
             ).map((tab) => (
               <button
@@ -246,6 +253,9 @@ function RunDetail() {
                 }`}
               >
                 {tab.label}
+                {tab.count > 0 && (
+                  <span className="ml-1.5 text-gray-400">{tab.count}</span>
+                )}
               </button>
             ))}
           </div>
@@ -422,6 +432,55 @@ function ResultsTable({ results }: { results: RowResult[] }) {
         </tbody>
       </table>
     </div>
+  )
+}
+
+function DownloadLogButton({ runId }: { runId: string }) {
+  const [isDownloading, setIsDownloading] = useState(false)
+
+  async function handleDownload() {
+    setIsDownloading(true)
+    try {
+      const { data, fileName } = await downloadRunLogFn({ data: { runId } })
+
+      // Decode base64 to binary
+      const binary = atob(data)
+      const bytes = new Uint8Array(binary.length)
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i)
+      }
+
+      // Trigger browser download
+      const blob = new Blob([bytes], { type: 'application/zip' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = fileName
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      console.error('Failed to download log:', err)
+    } finally {
+      setIsDownloading(false)
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleDownload}
+      disabled={isDownloading}
+      className="flex items-center gap-2 rounded border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+    >
+      {isDownloading ? (
+        <Loader2 className="h-4 w-4 animate-spin" />
+      ) : (
+        <Download className="h-4 w-4" />
+      )}
+      Download log
+    </button>
   )
 }
 

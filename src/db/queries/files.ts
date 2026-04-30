@@ -95,3 +95,4 @@ export function getFileSize(filePath: string): number {
   if (!existsSync(filePath)) return 0
   return statSync(filePath).size
 }
+
