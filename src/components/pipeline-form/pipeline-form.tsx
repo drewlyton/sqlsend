@@ -98,7 +98,7 @@ export function PipelineForm({
           </label>
           <Select
             value={form.connectionId}
-            onValueChange={form.setConnectionId}
+            onValueChange={(v) => form.setConnectionId(v ?? '')}
             disabled={connections.length <= 1}
           >
             <SelectTrigger className="w-full">
@@ -168,7 +168,7 @@ export function PipelineForm({
           </label>
           <Select
             value={form.providerId}
-            onValueChange={form.setProviderId}
+            onValueChange={(v) => form.setProviderId(v ?? '')}
             disabled={providers.length <= 1}
           >
             <SelectTrigger className="w-full">
@@ -201,7 +201,7 @@ export function PipelineForm({
           {form.templates ? (
             <Select
               value={form.templateId}
-              onValueChange={form.setTemplateId}
+              onValueChange={(v) => form.setTemplateId(v ?? '')}
               disabled={form.templatesLoading || form.templates.length === 0}
             >
               <SelectTrigger className="w-full">

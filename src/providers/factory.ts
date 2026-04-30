@@ -21,8 +21,7 @@ export function createProvider(
       validatePostmarkConfig(config)
       return new PostmarkProvider()
     case 'loops':
-      validateLoopsConfig(config)
-      return new LoopsProvider()
+      return new LoopsProvider(validateLoopsConfig(config))
     default:
       throw new Error(`Unsupported provider type: ${type as string}`)
   }
