@@ -2,17 +2,17 @@ import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { testProviderFn } from '#/functions/providers.functions'
 import { Loader2 } from 'lucide-react'
+import { ServiceIcon, serviceLabel } from '#/components/service-icon'
 import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#/components/ui/select'
 import { TestResult } from '#/components/test-result'
 import type { ProviderType } from '#/providers/types'
+
+// ---------------------------------------------------------------------------
+// Provider type options for the card selector
+// ---------------------------------------------------------------------------
+
+const PROVIDER_TYPES: ProviderType[] = ['knock', 'postmark', 'loops']
 
 // ---------------------------------------------------------------------------
 // Types
@@ -128,7 +128,8 @@ export function ProviderForm({
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="My Knock Email Sender"
+          placeholder="My Email Sender"
+          autoFocus
         />
       </div>
 
@@ -136,20 +137,32 @@ export function ProviderForm({
         <label className="mb-1.5 block text-sm font-medium text-foreground">
           Type <span className="text-destructive">*</span>
         </label>
-        <Select
-          value={type}
-          onValueChange={handleTypeChange}
-          disabled={mode === 'edit'}
-        >
-          <SelectTrigger className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="knock">Knock</SelectItem>
-            <SelectItem value="postmark">Postmark</SelectItem>
-            <SelectItem value="loops">Loops</SelectItem>
-          </SelectContent>
-        </Select>
+        <div className="grid grid-cols-3 gap-3">
+          {PROVIDER_TYPES.map((t) => {
+            const isSelected = type === t
+            const isDisabled = mode === 'edit' && !isSelected
+            return (
+              <button
+                key={t}
+                type="button"
+                disabled={isDisabled}
+                onClick={() => handleTypeChange(t)}
+                className={[
+                  'flex items-center gap-3 rounded-lg border px-4 py-3 text-left transition-colors',
+                  isSelected
+                    ? 'border-primary/50 bg-primary/5'
+                    : 'border-border hover:border-muted-foreground/30 hover:bg-muted/50',
+                  isDisabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
+                ].join(' ')}
+              >
+                <ServiceIcon type={t} size={28} />
+                <span className="text-sm font-medium text-foreground">
+                  {serviceLabel(t)}
+                </span>
+              </button>
+            )
+          })}
+        </div>
       </div>
 
       {fields.map((field) => (

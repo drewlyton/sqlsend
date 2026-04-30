@@ -16,12 +16,14 @@ import {
   type ConnectionFormValues,
 } from '#/components/connection-form'
 import { formatBytes } from '#/lib/format'
+import { ServiceBadge } from '#/components/service-icon'
 import { BackLink } from '#/components/layout/back-link'
 import { PageHeader } from '#/components/layout/page-header'
 import { DetailGrid } from '#/components/layout/detail-grid'
 import { Button } from '#/components/ui/button'
 import { Textarea } from '#/components/ui/textarea'
 import { Loader2, Pencil } from 'lucide-react'
+import type { ConnectionType } from '#/connectors/types'
 
 export const Route = createFileRoute('/settings/connections/$id')({
   loader: async ({ context, params }) => {
@@ -32,6 +34,62 @@ export const Route = createFileRoute('/settings/connections/$id')({
   },
   component: ConnectionDetail,
 })
+
+// ---------------------------------------------------------------------------
+// Build detail items based on connection type
+// ---------------------------------------------------------------------------
+
+function getDetailItems(
+  connection: { type: string; config: Record<string, string>; createdAt: Date | string },
+) {
+  const config = connection.config
+  const items: Array<{ label: string; value: React.ReactNode }> = [
+    { label: 'Type', value: <ServiceBadge type={connection.type} size={14} /> },
+  ]
+
+  if (connection.type === 'bigquery') {
+    items.push({ label: 'Project ID', value: <span className="font-mono text-xs">{config.projectId}</span> })
+    if (config.defaultDataset) {
+      items.push({ label: 'Default Dataset', value: <span className="font-mono text-xs">{config.defaultDataset}</span> })
+    }
+    if (config.location) {
+      items.push({ label: 'Location', value: <span className="font-mono text-xs">{config.location}</span> })
+    }
+  } else if (connection.type === 'postgres') {
+    items.push({ label: 'Host', value: <span className="font-mono text-xs">{config.host}{config.port ? `:${config.port}` : ':5432'}</span> })
+    items.push({ label: 'Database', value: <span className="font-mono text-xs">{config.database}</span> })
+    items.push({ label: 'User', value: <span className="font-mono text-xs">{config.user}</span> })
+    items.push({ label: 'SSL', value: config.ssl === 'false' ? 'Disabled' : 'Enabled' })
+  }
+
+  items.push({ label: 'Created', value: new Date(connection.createdAt).toLocaleDateString() })
+  return items
+}
+
+// ---------------------------------------------------------------------------
+// Build initial form values from a connection for edit mode
+// ---------------------------------------------------------------------------
+
+function buildEditInitialValues(
+  connection: { name: string; type: string; config: Record<string, string> },
+): ConnectionFormValues {
+  const config = { ...connection.config }
+
+  // Sensitive fields are redacted on the client — clear them so the form
+  // shows empty (user can paste a new value or leave blank to keep current).
+  if ('serviceAccountKey' in config) config.serviceAccountKey = ''
+  if ('password' in config) config.password = ''
+
+  return {
+    name: connection.name,
+    type: connection.type as ConnectionType,
+    config,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Main component
+// ---------------------------------------------------------------------------
 
 function ConnectionDetail() {
   const { id } = Route.useParams()
@@ -60,18 +118,7 @@ function ConnectionDetail() {
         data: {
           id,
           name: values.name,
-          config: {
-            ...(values.projectId ? { projectId: values.projectId } : {}),
-            ...(values.serviceAccountKey
-              ? { serviceAccountKey: values.serviceAccountKey }
-              : {}),
-            ...(values.defaultDataset !== undefined
-              ? { defaultDataset: values.defaultDataset }
-              : {}),
-            ...(values.location !== undefined
-              ? { location: values.location }
-              : {}),
-          },
+          config: values.config,
         },
       }),
     onSuccess: async () => {
@@ -95,24 +142,13 @@ function ConnectionDetail() {
   const config = connection.config as Record<string, string>
   const previewData = preview.data as QueryPreviewResult | undefined
 
-  // Build initial values for the edit form from the current connection.
-  // serviceAccountKey is always empty — it's redacted, so the user
-  // must paste a new one or leave blank to keep the current value.
-  const editInitialValues: ConnectionFormValues = {
-    name: connection.name,
-    projectId: config.projectId ?? '',
-    serviceAccountKey: '',
-    defaultDataset: config.defaultDataset ?? '',
-    location: config.location ?? '',
-  }
-
   if (isEditing) {
     return (
       <div className="mx-auto max-w-xl">
         <h2 className="text-2xl font-bold text-foreground">Edit Data Source</h2>
         <div className="mt-6">
           <ConnectionForm
-            initialValues={editInitialValues}
+            initialValues={buildEditInitialValues({ ...connection, config })}
             devMode={devMode ?? false}
             mode="edit"
             onSubmit={(values) => updateMutation.mutate(values)}
@@ -135,18 +171,6 @@ function ConnectionDetail() {
     )
   }
 
-  const detailItems = [
-    { label: 'Type', value: <span className="capitalize">{connection.type}</span> },
-    { label: 'Project ID', value: <span className="font-mono text-xs">{config.projectId}</span> },
-    ...(config.defaultDataset
-      ? [{ label: 'Default Dataset', value: <span className="font-mono text-xs">{config.defaultDataset}</span> }]
-      : []),
-    ...(config.location
-      ? [{ label: 'Location', value: <span className="font-mono text-xs">{config.location}</span> }]
-      : []),
-    { label: 'Created', value: new Date(connection.createdAt).toLocaleDateString() },
-  ]
-
   return (
     <div>
       <BackLink to="/settings" label="Back to Settings" />
@@ -163,7 +187,7 @@ function ConnectionDetail() {
         </Button>
       </PageHeader>
 
-      <DetailGrid items={detailItems} />
+      <DetailGrid items={getDetailItems({ ...connection, config })} />
 
       {/* Query Preview */}
       <div className="mt-8">
@@ -172,7 +196,11 @@ function ConnectionDetail() {
         <Textarea
           value={sql}
           onChange={(e) => setSql(e.target.value)}
-          placeholder="SELECT * FROM your_dataset.your_table LIMIT 10"
+          placeholder={
+            connection.type === 'postgres'
+              ? 'SELECT * FROM your_table LIMIT 10'
+              : 'SELECT * FROM your_dataset.your_table LIMIT 10'
+          }
           rows={5}
           className="mt-3 font-mono"
         />

@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------------
 
 /** Supported warehouse types. Extend this union as new connectors are added. */
-export type ConnectionType = 'bigquery'
+export type ConnectionType = 'bigquery' | 'postgres'
 
 /** The contract all warehouse connector implementations must satisfy. */
 export interface WarehouseConnector {

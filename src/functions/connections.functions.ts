@@ -8,6 +8,7 @@ import {
 } from '#/db/queries/connections'
 import type { Connection } from '#/db/queries/connections'
 import { getBigQueryConfigSchema } from '#/connectors/bigquery/config'
+import { getPostgresConfigSchema } from '#/connectors/postgres/config'
 import { createConnector } from '#/connectors/factory'
 import { isDevMode } from '#/lib/env'
 import type { ConnectionType, ColumnSchema } from '#/connectors/types'
@@ -45,43 +46,53 @@ export type QueryPreviewResult = QueryPreviewSuccess | QueryPreviewError
 // Helpers
 // ---------------------------------------------------------------------------
 
+/** Sensitive config keys that should be masked before sending to the client. */
+const SENSITIVE_KEYS = new Set(['serviceAccountKey', 'password'])
+
 /** Strip sensitive fields from a connection before sending to the client. */
 function redactConnection(conn: Connection): RedactedConnection {
   const config = { ...conn.config } as Record<string, JsonValue>
-  if ('serviceAccountKey' in config) {
-    config.serviceAccountKey = '***'
+  for (const key of SENSITIVE_KEYS) {
+    if (key in config) {
+      config[key] = '***'
+    }
   }
   return { ...conn, config }
 }
 
+/** Pick the right Zod config schema based on connection type and dev mode. */
+function getConfigSchema(type: string) {
+  switch (type) {
+    case 'bigquery':
+      return getBigQueryConfigSchema(isDevMode)
+    case 'postgres':
+      return getPostgresConfigSchema(isDevMode)
+    default:
+      throw new Error(`Unsupported connection type: ${type}`)
+  }
+}
+
 // ---------------------------------------------------------------------------
-// Validation schemas — pick dev or production variant at module load
+// Validation schemas
 // ---------------------------------------------------------------------------
 
-const configSchema = getBigQueryConfigSchema(isDevMode)
+const ConnectionTypeSchema = z.enum(['bigquery', 'postgres'])
 
 const CreateConnectionSchema = z.object({
   name: z.string().min(1, 'Name is required'),
-  type: z.literal('bigquery'),
-  config: configSchema,
+  type: ConnectionTypeSchema,
+  config: z.record(z.string(), z.unknown()),
 })
 
 const TestConnectionSchema = z.object({
-  type: z.literal('bigquery'),
-  config: configSchema,
+  type: ConnectionTypeSchema,
+  config: z.record(z.string(), z.unknown()),
 })
 
 const UpdateConnectionSchema = z.object({
   id: z.string().min(1, 'Connection ID is required'),
   name: z.string().min(1, 'Name is required').optional(),
-  config: z
-    .object({
-      projectId: z.string().min(1).optional(),
-      serviceAccountKey: z.string().optional(),
-      defaultDataset: z.string().optional(),
-      location: z.string().optional(),
-    })
-    .optional(),
+  config: z.record(z.string(), z.unknown()).optional(),
 })
 
 const PreviewQuerySchema = z.object({
@@ -127,16 +138,25 @@ export const getConnection = createServerFn({ method: 'GET' })
   })
 
 /**
- * Create a new connection. Validates input with Zod, persists to DB,
+ * Create a new connection. Validates type + config, persists to DB,
  * and returns the created connection (redacted).
  */
 export const createConnection = createServerFn({ method: 'POST' })
   .inputValidator(CreateConnectionSchema)
   .handler(async ({ data }): Promise<RedactedConnection> => {
+    // Validate config against the type-specific schema
+    const configSchema = getConfigSchema(data.type)
+    const configResult = configSchema.safeParse(data.config)
+    if (!configResult.success) {
+      throw new Error(
+        `Invalid ${data.type} config: ${configResult.error.issues.map((i) => i.message).join('; ')}`,
+      )
+    }
+
     const created = insertConnection({
       name: data.name,
       type: data.type,
-      config: data.config as unknown as Record<string, unknown>,
+      config: configResult.data as Record<string, unknown>,
     })
     return redactConnection(created)
   })
@@ -148,9 +168,18 @@ export const createConnection = createServerFn({ method: 'POST' })
 export const testConnection = createServerFn({ method: 'POST' })
   .inputValidator(TestConnectionSchema)
   .handler(async ({ data }) => {
+    // Validate config against the type-specific schema
+    const configSchema = getConfigSchema(data.type)
+    const configResult = configSchema.safeParse(data.config)
+    if (!configResult.success) {
+      throw new Error(
+        `Invalid ${data.type} config: ${configResult.error.issues.map((i) => i.message).join('; ')}`,
+      )
+    }
+
     const connector = createConnector(
       data.type as ConnectionType,
-      data.config as unknown as Record<string, unknown>,
+      configResult.data as Record<string, unknown>,
       isDevMode,
     )
     return connector.testConnection()
@@ -205,17 +234,17 @@ export const updateConnectionFn = createServerFn({ method: 'POST' })
     }
 
     // Merge incoming config fields into the existing config.
-    // Omitted fields keep their current value. Empty string for
-    // serviceAccountKey is ignored (keeps the existing key).
+    // Empty strings for sensitive fields (password, serviceAccountKey)
+    // are ignored — keeps the existing value.
     const mergedConfig = { ...existing.config }
     if (data.config) {
-      if (data.config.projectId) mergedConfig.projectId = data.config.projectId
-      if (data.config.serviceAccountKey)
-        mergedConfig.serviceAccountKey = data.config.serviceAccountKey
-      if (data.config.defaultDataset !== undefined)
-        mergedConfig.defaultDataset = data.config.defaultDataset
-      if (data.config.location !== undefined)
-        mergedConfig.location = data.config.location
+      for (const [key, value] of Object.entries(data.config)) {
+        // Skip empty strings for sensitive fields — keep existing value
+        if (SENSITIVE_KEYS.has(key) && typeof value === 'string' && value === '') {
+          continue
+        }
+        mergedConfig[key] = value
+      }
     }
 
     const updated = updateConnectionInDb(data.id, {

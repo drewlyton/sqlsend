@@ -18,10 +18,8 @@ export const Route = createFileRoute('/settings/connections/new')({
 
 const emptyValues: ConnectionFormValues = {
   name: '',
-  projectId: '',
-  serviceAccountKey: '',
-  defaultDataset: '',
-  location: '',
+  type: '' as ConnectionFormValues['type'], // no default — user must pick
+  config: {},
 }
 
 function NewConnection() {
@@ -37,17 +35,8 @@ function NewConnection() {
       createConnection({
         data: {
           name: values.name,
-          type: 'bigquery' as const,
-          config: {
-            projectId: values.projectId,
-            ...(values.serviceAccountKey
-              ? { serviceAccountKey: values.serviceAccountKey }
-              : {}),
-            ...(values.defaultDataset
-              ? { defaultDataset: values.defaultDataset }
-              : {}),
-            ...(values.location ? { location: values.location } : {}),
-          },
+          type: values.type,
+          config: values.config,
         },
       }),
     onSuccess: async (created) => {
