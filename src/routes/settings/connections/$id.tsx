@@ -2,7 +2,6 @@ import { useState } from 'react'
 import {
   createFileRoute,
   useRouteContext,
-  Link,
 } from '@tanstack/react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
@@ -17,7 +16,12 @@ import {
   type ConnectionFormValues,
 } from '#/components/connection-form'
 import { formatBytes } from '#/lib/format'
-import { Loader2, Pencil, ChevronLeft } from 'lucide-react'
+import { BackLink } from '#/components/layout/back-link'
+import { PageHeader } from '#/components/layout/page-header'
+import { DetailGrid } from '#/components/layout/detail-grid'
+import { Button } from '#/components/ui/button'
+import { Textarea } from '#/components/ui/textarea'
+import { Loader2, Pencil } from 'lucide-react'
 
 export const Route = createFileRoute('/settings/connections/$id')({
   loader: async ({ context, params }) => {
@@ -79,8 +83,8 @@ function ConnectionDetail() {
 
   if (!connection) {
     return (
-      <div className="text-center text-gray-500">
-        <h2 className="text-2xl font-bold">Data Connection not found</h2>
+      <div className="text-center text-muted-foreground">
+        <h2 className="text-2xl font-bold text-foreground">Data Connection not found</h2>
         <p className="mt-2 text-sm">
           The data connection you're looking for doesn't exist.
         </p>
@@ -105,7 +109,7 @@ function ConnectionDetail() {
   if (isEditing) {
     return (
       <div className="mx-auto max-w-xl">
-        <h2 className="text-2xl font-bold">Edit Data Connection</h2>
+        <h2 className="text-2xl font-bold text-foreground">Edit Data Connection</h2>
         <div className="mt-6">
           <ConnectionForm
             initialValues={editInitialValues}
@@ -131,88 +135,62 @@ function ConnectionDetail() {
     )
   }
 
+  const detailItems = [
+    { label: 'Type', value: <span className="capitalize">{connection.type}</span> },
+    { label: 'Project ID', value: <span className="font-mono text-xs">{config.projectId}</span> },
+    ...(config.defaultDataset
+      ? [{ label: 'Default Dataset', value: <span className="font-mono text-xs">{config.defaultDataset}</span> }]
+      : []),
+    ...(config.location
+      ? [{ label: 'Location', value: <span className="font-mono text-xs">{config.location}</span> }]
+      : []),
+    { label: 'Created', value: new Date(connection.createdAt).toLocaleDateString() },
+  ]
+
   return (
     <div>
-      {/* Back link */}
-      <Link
-        to="/settings"
-        className="mb-4 inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700"
-      >
-        <ChevronLeft className="h-4 w-4" />
-        Back to Settings
-      </Link>
+      <BackLink to="/settings" label="Back to Settings" />
 
       {/* Connection info */}
-      <div className="flex items-center gap-3">
-        <h2 className="text-2xl font-bold">{connection.name}</h2>
-        <button
-          type="button"
+      <PageHeader title={connection.name}>
+        <Button
+          variant="ghost"
+          size="icon"
           onClick={() => setIsEditing(true)}
-          className="rounded p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
           title="Edit data connection"
         >
           <Pencil className="h-4 w-4" />
-        </button>
-      </div>
+        </Button>
+      </PageHeader>
 
-      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
-        <div>
-          <dt className="font-medium text-gray-500">Type</dt>
-          <dd className="mt-0.5 capitalize">{connection.type}</dd>
-        </div>
-        <div>
-          <dt className="font-medium text-gray-500">Project ID</dt>
-          <dd className="mt-0.5 font-mono text-xs">{config.projectId}</dd>
-        </div>
-        {config.defaultDataset && (
-          <div>
-            <dt className="font-medium text-gray-500">Default Dataset</dt>
-            <dd className="mt-0.5 font-mono text-xs">
-              {config.defaultDataset}
-            </dd>
-          </div>
-        )}
-        {config.location && (
-          <div>
-            <dt className="font-medium text-gray-500">Location</dt>
-            <dd className="mt-0.5 font-mono text-xs">{config.location}</dd>
-          </div>
-        )}
-        <div>
-          <dt className="font-medium text-gray-500">Created</dt>
-          <dd className="mt-0.5">
-            {new Date(connection.createdAt).toLocaleDateString()}
-          </dd>
-        </div>
-      </dl>
+      <DetailGrid items={detailItems} />
 
       {/* Query Preview */}
       <div className="mt-8">
-        <h3 className="text-lg font-semibold">Query Preview</h3>
+        <h3 className="text-lg font-semibold text-foreground">Query Preview</h3>
 
-        <textarea
+        <Textarea
           value={sql}
           onChange={(e) => setSql(e.target.value)}
           placeholder="SELECT * FROM your_dataset.your_table LIMIT 10"
           rows={5}
-          className="mt-3 block w-full rounded border border-gray-300 px-3 py-2 font-mono text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
+          className="mt-3 font-mono"
         />
 
-        <button
-          type="button"
+        <Button
           onClick={() => preview.mutate(sql)}
           disabled={sql.trim() === '' || preview.isPending}
-          className="mt-3 flex items-center gap-2 rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className="mt-3"
         >
           {preview.isPending && (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Loader2 className="animate-spin" data-icon="inline-start" />
           )}
           Run Preview
-        </button>
+        </Button>
 
         {/* Error from mutation itself (network error, etc.) */}
         {preview.isError && (
-          <div className="mt-4 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <div className="mt-4 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {preview.error instanceof Error
               ? preview.error.message
               : 'Preview failed'}
@@ -221,7 +199,7 @@ function ConnectionDetail() {
 
         {/* Query error (returned in response body, not thrown) */}
         {previewData && 'error' in previewData && previewData.error && (
-          <div className="mt-4 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <div className="mt-4 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {previewData.error}
           </div>
         )}
@@ -229,7 +207,7 @@ function ConnectionDetail() {
         {/* Success: results table + metadata */}
         {previewData && 'columns' in previewData && (
           <div className="mt-4 space-y-3">
-            <div className="text-xs text-gray-500">
+            <div className="text-xs text-muted-foreground">
               {previewData.rowCount} rows, {previewData.durationMs}ms
               {previewData.bytesProcessed !== undefined &&
                 `, ${formatBytes(previewData.bytesProcessed)} scanned`}

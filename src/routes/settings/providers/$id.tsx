@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { createFileRoute, useNavigate, Link } from '@tanstack/react-router'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   getProvider,
@@ -12,14 +12,13 @@ import {
   type ProviderFormValues,
 } from '#/components/provider-form'
 import type { ProviderType } from '#/providers/types'
-import {
-  Loader2,
-  Pencil,
-  Trash2,
-  CheckCircle,
-  XCircle,
-  ChevronLeft,
-} from 'lucide-react'
+import { BackLink } from '#/components/layout/back-link'
+import { PageHeader } from '#/components/layout/page-header'
+import { DetailGrid } from '#/components/layout/detail-grid'
+import { DeleteConfirmation } from '#/components/delete-confirmation'
+import { TestResult } from '#/components/test-result'
+import { Button } from '#/components/ui/button'
+import { Loader2, Pencil } from 'lucide-react'
 
 export const Route = createFileRoute('/settings/providers/$id')({
   loader: async ({ context, params }) => {
@@ -42,7 +41,6 @@ function ProviderDetail() {
   })
 
   const [isEditing, setIsEditing] = useState(false)
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
 
   const updateMutation = useMutation({
     mutationFn: (values: ProviderFormValues) => {
@@ -81,8 +79,8 @@ function ProviderDetail() {
 
   if (!provider) {
     return (
-      <div className="text-center text-gray-500">
-        <h2 className="text-2xl font-bold">Email Provider not found</h2>
+      <div className="text-center text-muted-foreground">
+        <h2 className="text-2xl font-bold text-foreground">Email Provider not found</h2>
         <p className="mt-2 text-sm">
           The email provider you're looking for doesn't exist.
         </p>
@@ -99,7 +97,7 @@ function ProviderDetail() {
   if (isEditing) {
     return (
       <div className="mx-auto max-w-xl">
-        <h2 className="text-2xl font-bold">Edit Email Provider</h2>
+        <h2 className="text-2xl font-bold text-foreground">Edit Email Provider</h2>
         <div className="mt-6">
           <ProviderForm
             initialValues={editInitialValues}
@@ -124,135 +122,60 @@ function ProviderDetail() {
     )
   }
 
+  const detailItems = [
+    { label: 'Type', value: <span className="capitalize">{provider.type}</span> },
+    ...Object.entries(provider.config).map(([key, value]) => ({
+      label: key,
+      value: <span className="font-mono text-xs">{String(value)}</span>,
+    })),
+    { label: 'Created', value: new Date(provider.createdAt).toLocaleDateString() },
+    { label: 'Updated', value: new Date(provider.updatedAt).toLocaleDateString() },
+  ]
+
   return (
     <div>
-      {/* Back link */}
-      <Link
-        to="/settings"
-        className="mb-4 inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700"
-      >
-        <ChevronLeft className="h-4 w-4" />
-        Back to Settings
-      </Link>
+      <BackLink to="/settings" label="Back to Settings" />
 
       {/* Provider info */}
-      <div className="flex items-center gap-3">
-        <h2 className="text-2xl font-bold">{provider.name}</h2>
-        <button
-          type="button"
+      <PageHeader title={provider.name}>
+        <Button
+          variant="ghost"
+          size="icon"
           onClick={() => setIsEditing(true)}
-          className="rounded p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
           title="Edit email provider"
         >
           <Pencil className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => setShowDeleteConfirm(true)}
-          className="rounded p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600"
-          title="Delete email provider"
-        >
-          <Trash2 className="h-4 w-4" />
-        </button>
-      </div>
+        </Button>
+        <DeleteConfirmation
+          onConfirm={() => deleteMutation.mutate()}
+          isPending={deleteMutation.isPending}
+          title="Delete Email Provider"
+          description="Are you sure you want to delete this email provider? This action cannot be undone."
+        />
+      </PageHeader>
 
-      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
-        <div>
-          <dt className="font-medium text-gray-500">Type</dt>
-          <dd className="mt-0.5 capitalize">{provider.type}</dd>
-        </div>
-        {Object.entries(provider.config).map(([key, value]) => (
-          <div key={key}>
-            <dt className="font-medium text-gray-500">{key}</dt>
-            <dd className="mt-0.5 font-mono text-xs">{String(value)}</dd>
-          </div>
-        ))}
-        <div>
-          <dt className="font-medium text-gray-500">Created</dt>
-          <dd className="mt-0.5">
-            {new Date(provider.createdAt).toLocaleDateString()}
-          </dd>
-        </div>
-        <div>
-          <dt className="font-medium text-gray-500">Updated</dt>
-          <dd className="mt-0.5">
-            {new Date(provider.updatedAt).toLocaleDateString()}
-          </dd>
-        </div>
-      </dl>
+      <DetailGrid items={detailItems} />
 
       {/* Test connection */}
       <div className="mt-6">
-        <button
-          type="button"
+        <Button
+          variant="outline"
           onClick={() => testMutation.mutate()}
           disabled={testMutation.isPending}
-          className="flex items-center gap-2 rounded border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {testMutation.isPending && (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Loader2 className="animate-spin" data-icon="inline-start" />
           )}
           Test Connection
-        </button>
+        </Button>
 
-        {testMutation.isSuccess && (
-          <div className="mt-3 flex items-center gap-2 text-sm">
-            {testMutation.data.success ? (
-              <>
-                <CheckCircle className="h-4 w-4 text-green-600" />
-                <span className="text-green-700">
-                  Connected ({testMutation.data.latencyMs}ms)
-                </span>
-              </>
-            ) : (
-              <>
-                <XCircle className="h-4 w-4 text-red-600" />
-                <span className="text-red-700">{testMutation.data.error}</span>
-              </>
-            )}
-          </div>
-        )}
-        {testMutation.isError && (
-          <div className="mt-3 flex items-center gap-2 text-sm">
-            <XCircle className="h-4 w-4 text-red-600" />
-            <span className="text-red-700">
-              {testMutation.error instanceof Error
-                ? testMutation.error.message
-                : 'Test failed'}
-            </span>
-          </div>
-        )}
-      </div>
-
-      {/* Delete confirmation */}
-      {showDeleteConfirm && (
-        <div className="mt-6 rounded border border-red-200 bg-red-50 p-4">
-          <p className="text-sm text-red-700">
-            Are you sure you want to delete this email provider? This action cannot be
-            undone.
-          </p>
-          <div className="mt-3 flex gap-3">
-            <button
-              type="button"
-              onClick={() => deleteMutation.mutate()}
-              disabled={deleteMutation.isPending}
-              className="flex items-center gap-2 rounded bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
-            >
-              {deleteMutation.isPending && (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              )}
-              Delete
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowDeleteConfirm(false)}
-              className="rounded border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50"
-            >
-              Cancel
-            </button>
-          </div>
+        <div className="mt-3">
+          <TestResult
+            result={testMutation.isSuccess ? testMutation.data : null}
+            mutationError={testMutation.isError ? testMutation.error : null}
+          />
         </div>
-      )}
+      </div>
     </div>
   )
 }

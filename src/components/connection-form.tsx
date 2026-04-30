@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { testConnection } from '#/functions/connections.functions'
-import { CheckCircle, XCircle, Loader2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
+import { Button } from '#/components/ui/button'
+import { Input } from '#/components/ui/input'
+import { Textarea } from '#/components/ui/textarea'
+import { TestResult } from '#/components/test-result'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -16,21 +20,13 @@ export type ConnectionFormValues = {
 }
 
 type ConnectionFormProps = {
-  /** Pre-filled values (empty strings for create, current values for edit). */
   initialValues: ConnectionFormValues
-  /** Whether the service account key is optional (dev mode). */
   devMode?: boolean
-  /** In edit mode, the key field shows a placeholder and is always optional. */
   mode: 'create' | 'edit'
-  /** Called when the user clicks Save/Create. Receives current form values. */
   onSubmit: (values: ConnectionFormValues) => void
-  /** Whether the parent's save mutation is in flight. */
   isSaving?: boolean
-  /** Error message from the parent's save mutation. */
   saveError?: string
-  /** Label for the submit button. Defaults to "Save Connection". */
   submitLabel?: string
-  /** Called when the user clicks Cancel (edit mode only). */
   onCancel?: () => void
 }
 
@@ -58,8 +54,6 @@ export function ConnectionForm({
   )
   const [location, setLocation] = useState(initialValues.location)
 
-  // In edit mode the key is always optional (empty = keep current).
-  // In create mode it's optional only in dev mode.
   const isKeyRequired = mode === 'create' && !devMode
 
   const isFormValid =
@@ -80,7 +74,6 @@ export function ConnectionForm({
     }
   }
 
-  // Test mutation
   const testMutation = useMutation({
     mutationFn: () =>
       testConnection({
@@ -100,79 +93,55 @@ export function ConnectionForm({
 
   return (
     <div className="space-y-5">
-      {/* Name */}
       <div>
-        <label
-          htmlFor="name"
-          className="block text-sm font-medium text-gray-700"
-        >
-          Name <span className="text-red-500">*</span>
+        <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">
+          Name <span className="text-destructive">*</span>
         </label>
-        <input
+        <Input
           id="name"
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="My BigQuery Data Connection"
-          className="mt-1 block w-full rounded border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
         />
       </div>
 
-      {/* Type */}
       <div>
-        <label
-          htmlFor="type"
-          className="block text-sm font-medium text-gray-700"
-        >
+        <label htmlFor="type" className="mb-1.5 block text-sm font-medium text-foreground">
           Type
         </label>
-        <select
-          id="type"
-          disabled
-          className="mt-1 block w-full rounded border border-gray-300 bg-gray-50 px-3 py-2 text-sm shadow-sm"
-        >
-          <option value="bigquery">BigQuery</option>
-        </select>
+        <Input id="type" type="text" value="BigQuery" disabled />
       </div>
 
-      {/* Project ID */}
       <div>
-        <label
-          htmlFor="projectId"
-          className="block text-sm font-medium text-gray-700"
-        >
-          Project ID <span className="text-red-500">*</span>
+        <label htmlFor="projectId" className="mb-1.5 block text-sm font-medium text-foreground">
+          Project ID <span className="text-destructive">*</span>
         </label>
-        <input
+        <Input
           id="projectId"
           type="text"
           value={projectId}
           onChange={(e) => setProjectId(e.target.value)}
           placeholder="my-gcp-project"
-          className="mt-1 block w-full rounded border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
         />
       </div>
 
-      {/* Service Account Key */}
       <div>
-        <label
-          htmlFor="serviceAccountKey"
-          className="block text-sm font-medium text-gray-700"
-        >
+        <label htmlFor="serviceAccountKey" className="mb-1.5 block text-sm font-medium text-foreground">
           Service Account Key{' '}
           {isKeyRequired ? (
-            <span className="text-red-500">*</span>
+            <span className="text-destructive">*</span>
           ) : mode === 'edit' ? (
-            <span className="text-gray-400 font-normal">
+            <span className="font-normal text-muted-foreground">
               (leave blank to keep current)
             </span>
           ) : (
-            <span className="text-gray-400 font-normal">
+            <span className="font-normal text-muted-foreground">
               (optional in dev)
             </span>
           )}
         </label>
-        <textarea
+        <Textarea
           id="serviceAccountKey"
           value={serviceAccountKey}
           onChange={(e) => setServiceAccountKey(e.target.value)}
@@ -182,10 +151,10 @@ export function ConnectionForm({
               : 'Paste the contents of your service account JSON key file'
           }
           rows={6}
-          className="mt-1 block w-full rounded border border-gray-300 px-3 py-2 font-mono text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
+          className="font-mono"
         />
         {mode === 'create' && !isKeyRequired && (
-          <p className="mt-1 text-xs text-gray-500">
+          <p className="mt-1 text-xs text-muted-foreground">
             Leave blank to use local gcloud credentials (
             <code className="text-xs">
               gcloud auth application-default login
@@ -195,115 +164,70 @@ export function ConnectionForm({
         )}
       </div>
 
-      {/* Default Dataset */}
       <div>
-        <label
-          htmlFor="defaultDataset"
-          className="block text-sm font-medium text-gray-700"
-        >
+        <label htmlFor="defaultDataset" className="mb-1.5 block text-sm font-medium text-foreground">
           Default Dataset
         </label>
-        <input
+        <Input
           id="defaultDataset"
           type="text"
           value={defaultDataset}
           onChange={(e) => setDefaultDataset(e.target.value)}
           placeholder="my_dataset"
-          className="mt-1 block w-full rounded border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
         />
-        <p className="mt-1 text-xs text-gray-500">
+        <p className="mt-1 text-xs text-muted-foreground">
           Optional. Used for unqualified table names.
         </p>
       </div>
 
-      {/* Location */}
       <div>
-        <label
-          htmlFor="location"
-          className="block text-sm font-medium text-gray-700"
-        >
+        <label htmlFor="location" className="mb-1.5 block text-sm font-medium text-foreground">
           Location
         </label>
-        <input
+        <Input
           id="location"
           type="text"
           value={location}
           onChange={(e) => setLocation(e.target.value)}
           placeholder="US"
-          className="mt-1 block w-full rounded border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
         />
       </div>
 
-      {/* Test result feedback */}
-      {testMutation.isSuccess && (
-        <div className="flex items-center gap-2 text-sm">
-          {testMutation.data.success ? (
-            <>
-              <CheckCircle className="h-4 w-4 text-green-600" />
-              <span className="text-green-700">
-                Connected ({testMutation.data.latencyMs}ms)
-              </span>
-            </>
-          ) : (
-            <>
-              <XCircle className="h-4 w-4 text-red-600" />
-              <span className="text-red-700">{testMutation.data.error}</span>
-            </>
-          )}
-        </div>
-      )}
-      {testMutation.isError && (
-        <div className="flex items-center gap-2 text-sm">
-          <XCircle className="h-4 w-4 text-red-600" />
-          <span className="text-red-700">
-            {testMutation.error instanceof Error
-              ? testMutation.error.message
-              : 'Test failed'}
-          </span>
-        </div>
-      )}
+      <TestResult
+        result={testMutation.data ?? null}
+        mutationError={testMutation.isError ? testMutation.error : null}
+      />
 
-      {/* Save error feedback */}
       {saveError && (
-        <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {saveError}
         </div>
       )}
 
-      {/* Actions */}
       <div className="flex gap-3 pt-2">
         {mode === 'create' && (
-          <button
-            type="button"
+          <Button
+            variant="outline"
             onClick={() => testMutation.mutate()}
             disabled={!isFormValid || testMutation.isPending}
-            className="flex items-center gap-2 rounded border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {testMutation.isPending && (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            )}
+            {testMutation.isPending && <Loader2 className="animate-spin" data-icon="inline-start" />}
             Test Connection
-          </button>
+          </Button>
         )}
 
-        <button
-          type="button"
+        <Button
           onClick={handleSubmit}
           disabled={!isFormValid || isSaving}
-          className="flex items-center gap-2 rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+          {isSaving && <Loader2 className="animate-spin" data-icon="inline-start" />}
           {submitLabel}
-        </button>
+        </Button>
 
         {onCancel && (
-          <button
-            type="button"
-            onClick={onCancel}
-            className="rounded border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50"
-          >
+          <Button variant="outline" onClick={onCancel}>
             Cancel
-          </button>
+          </Button>
         )}
       </div>
     </div>

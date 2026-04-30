@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { Cron } from 'croner'
+import { Input } from '#/components/ui/input'
 
 // ---------------------------------------------------------------------------
 // Schedule picker — cron text input with human-readable preview
@@ -20,30 +21,30 @@ export function SchedulePicker({ value, onChange, id }: SchedulePickerProps) {
 
   return (
     <div>
-      <input
+      <Input
         id={id}
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder="0 9 * * 1-5"
-        className="mt-1 block w-full rounded border border-gray-300 px-3 py-2 font-mono text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
+        className="font-mono"
       />
 
       {value.trim() === '' && (
-        <p className="mt-1 text-xs text-gray-500">
+        <p className="mt-1 text-xs text-muted-foreground">
           Cron expression. Leave blank for manual-only.
         </p>
       )}
 
       {value.trim() !== '' && parsed.error && (
-        <p className="mt-1 text-xs text-red-600">{parsed.error}</p>
+        <p className="mt-1 text-xs text-destructive">{parsed.error}</p>
       )}
 
       {value.trim() !== '' && !parsed.error && parsed.description && (
         <div className="mt-1.5 space-y-1">
-          <p className="text-xs text-gray-700">{parsed.description}</p>
+          <p className="text-xs text-foreground">{parsed.description}</p>
           {parsed.nextRuns.length > 0 && (
-            <div className="text-xs text-gray-500">
+            <div className="text-xs text-muted-foreground">
               <span className="font-medium">Next runs:</span>{' '}
               {parsed.nextRuns.map((d, i) => (
                 <span key={i}>
@@ -83,7 +84,7 @@ export function ScheduleDisplay({
 
   if (parsed.error) {
     return (
-      <span className="font-mono text-xs text-red-600">
+      <span className="font-mono text-xs text-destructive">
         {expression} (invalid)
       </span>
     )
@@ -94,14 +95,14 @@ export function ScheduleDisplay({
       <div className="flex items-center gap-2">
         <span className="font-mono text-xs">{expression}</span>
         {!enabled && (
-          <span className="text-xs text-gray-400">(paused)</span>
+          <span className="text-xs text-muted-foreground">(paused)</span>
         )}
       </div>
       {parsed.description && (
-        <p className="text-xs text-gray-600">{parsed.description}</p>
+        <p className="text-xs text-muted-foreground">{parsed.description}</p>
       )}
       {enabled && parsed.nextRuns.length > 0 && (
-        <div className="text-xs text-gray-500">
+        <div className="text-xs text-muted-foreground">
           {parsed.nextRuns.slice(0, nextRunCount).map((d, i) => (
             <div key={i}>{formatDateTime(d)}</div>
           ))}

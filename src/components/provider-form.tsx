@@ -1,7 +1,17 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { testProviderFn } from '#/functions/providers.functions'
-import { CheckCircle, XCircle, Loader2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
+import { Button } from '#/components/ui/button'
+import { Input } from '#/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#/components/ui/select'
+import { TestResult } from '#/components/test-result'
 import type { ProviderType } from '#/providers/types'
 
 // ---------------------------------------------------------------------------
@@ -11,7 +21,6 @@ import type { ProviderType } from '#/providers/types'
 export type ProviderFormValues = {
   name: string
   type: ProviderType
-  /** Provider-specific config values keyed by field name. */
   config: Record<string, string>
 }
 
@@ -38,34 +47,14 @@ type ConfigField = {
 
 const CONFIG_FIELDS: Record<ProviderType, ConfigField[]> = {
   knock: [
-    {
-      key: 'apiKey',
-      label: 'API Key',
-      placeholder: 'sk_...',
-      required: true,
-    },
-    {
-      key: 'serviceToken',
-      label: 'Service Token',
-      placeholder: 'knock_st_...',
-      required: true,
-    },
+    { key: 'apiKey', label: 'API Key', placeholder: 'sk_...', required: true },
+    { key: 'serviceToken', label: 'Service Token', placeholder: 'knock_st_...', required: true },
   ],
   postmark: [
-    {
-      key: 'serverToken',
-      label: 'Server Token',
-      placeholder: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx',
-      required: true,
-    },
+    { key: 'serverToken', label: 'Server Token', placeholder: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx', required: true },
   ],
   loops: [
-    {
-      key: 'apiKey',
-      label: 'API Key',
-      placeholder: 'Your Loops API key',
-      required: true,
-    },
+    { key: 'apiKey', label: 'API Key', placeholder: 'Your Loops API key', required: true },
   ],
 }
 
@@ -90,8 +79,6 @@ export function ProviderForm({
 
   const fields = CONFIG_FIELDS[type]
 
-  // Check whether all required config fields are filled.
-  // In edit mode, config fields are optional (empty = keep current).
   const isConfigValid =
     mode === 'edit' ||
     fields.every(
@@ -116,9 +103,8 @@ export function ProviderForm({
       }),
   })
 
-  function handleTypeChange(newType: ProviderType) {
-    setType(newType)
-    // Reset config when switching types
+  function handleTypeChange(newType: string) {
+    setType(newType as ProviderType)
     setConfig({})
     testMutation.reset()
   }
@@ -133,62 +119,55 @@ export function ProviderForm({
 
   return (
     <div className="space-y-5">
-      {/* Name */}
       <div>
-        <label
-          htmlFor="provider-name"
-          className="block text-sm font-medium text-gray-700"
-        >
-          Name <span className="text-red-500">*</span>
+        <label htmlFor="provider-name" className="mb-1.5 block text-sm font-medium text-foreground">
+          Name <span className="text-destructive">*</span>
         </label>
-        <input
+        <Input
           id="provider-name"
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="My Knock Email Provider"
-          className="mt-1 block w-full rounded border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
         />
       </div>
 
-      {/* Type */}
       <div>
-        <label
-          htmlFor="provider-type"
-          className="block text-sm font-medium text-gray-700"
-        >
-          Type <span className="text-red-500">*</span>
+        <label className="mb-1.5 block text-sm font-medium text-foreground">
+          Type <span className="text-destructive">*</span>
         </label>
-        <select
-          id="provider-type"
+        <Select
           value={type}
-          onChange={(e) => handleTypeChange(e.target.value as ProviderType)}
+          onValueChange={handleTypeChange}
           disabled={mode === 'edit'}
-          className={`mt-1 block w-full rounded border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none ${mode === 'edit' ? 'bg-gray-50' : ''}`}
         >
-          <option value="knock">Knock</option>
-          <option value="postmark">Postmark</option>
-          <option value="loops">Loops</option>
-        </select>
+          <SelectTrigger className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="knock">Knock</SelectItem>
+            <SelectItem value="postmark">Postmark</SelectItem>
+            <SelectItem value="loops">Loops</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
-      {/* Dynamic config fields */}
       {fields.map((field) => (
         <div key={field.key}>
           <label
             htmlFor={`config-${field.key}`}
-            className="block text-sm font-medium text-gray-700"
+            className="mb-1.5 block text-sm font-medium text-foreground"
           >
             {field.label}{' '}
             {mode === 'create' && field.required ? (
-              <span className="text-red-500">*</span>
+              <span className="text-destructive">*</span>
             ) : mode === 'edit' ? (
-              <span className="text-gray-400 font-normal">
+              <span className="font-normal text-muted-foreground">
                 (leave blank to keep current)
               </span>
             ) : null}
           </label>
-          <input
+          <Input
             id={`config-${field.key}`}
             type="password"
             value={config[field.key] ?? ''}
@@ -198,81 +177,46 @@ export function ProviderForm({
                 ? 'Paste a new value to replace, or leave blank'
                 : field.placeholder
             }
-            className="mt-1 block w-full rounded border border-gray-300 px-3 py-2 font-mono text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
+            className="font-mono"
           />
         </div>
       ))}
 
-      {/* Test result feedback */}
-      {testMutation.isSuccess && (
-        <div className="flex items-center gap-2 text-sm">
-          {testMutation.data.success ? (
-            <>
-              <CheckCircle className="h-4 w-4 text-green-600" />
-              <span className="text-green-700">
-                Connected ({testMutation.data.latencyMs}ms)
-              </span>
-            </>
-          ) : (
-            <>
-              <XCircle className="h-4 w-4 text-red-600" />
-              <span className="text-red-700">{testMutation.data.error}</span>
-            </>
-          )}
-        </div>
-      )}
-      {testMutation.isError && (
-        <div className="flex items-center gap-2 text-sm">
-          <XCircle className="h-4 w-4 text-red-600" />
-          <span className="text-red-700">
-            {testMutation.error instanceof Error
-              ? testMutation.error.message
-              : 'Test failed'}
-          </span>
-        </div>
-      )}
+      <TestResult
+        result={testMutation.data ?? null}
+        mutationError={testMutation.isError ? testMutation.error : null}
+      />
 
-      {/* Save error feedback */}
       {saveError && (
-        <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {saveError}
         </div>
       )}
 
-      {/* Actions */}
       <div className="flex gap-3 pt-2">
         {mode === 'create' && (
-          <button
-            type="button"
+          <Button
+            variant="outline"
             onClick={() => testMutation.mutate()}
             disabled={!isFormValid || testMutation.isPending}
-            className="flex items-center gap-2 rounded border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {testMutation.isPending && (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            )}
+            {testMutation.isPending && <Loader2 className="animate-spin" data-icon="inline-start" />}
             Test Connection
-          </button>
+          </Button>
         )}
 
-        <button
-          type="button"
+        <Button
           onClick={handleSubmit}
           disabled={!isFormValid || isSaving}
-          className="flex items-center gap-2 rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+          {isSaving && <Loader2 className="animate-spin" data-icon="inline-start" />}
           {submitLabel}
-        </button>
+        </Button>
 
         {onCancel && (
-          <button
-            type="button"
-            onClick={onCancel}
-            className="rounded border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50"
-          >
+          <Button variant="outline" onClick={onCancel}>
             Cancel
-          </button>
+          </Button>
         )}
       </div>
     </div>

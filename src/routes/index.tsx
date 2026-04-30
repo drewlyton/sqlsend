@@ -4,6 +4,17 @@ import { listJobs } from '#/functions/jobs.functions'
 import { listConnections } from '#/functions/connections.functions'
 import { listProviders } from '#/functions/providers.functions'
 import { getNextRunTime } from '#/components/schedule-picker'
+import { PageHeader } from '#/components/layout/page-header'
+import { EmptyState } from '#/components/layout/empty-state'
+import { Button } from '#/components/ui/button'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '#/components/ui/table'
 
 export const Route = createFileRoute('/')({
   loader: async ({ context }) => {
@@ -48,72 +59,66 @@ function JobsList() {
 
   return (
     <div>
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">Pipelines</h2>
-        <Link
-          to="/jobs/new"
-          className="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
-        >
-          New Pipeline
-        </Link>
-      </div>
+      <PageHeader title="Pipelines">
+        <Button render={<Link to="/jobs/new" />}>New Pipeline</Button>
+      </PageHeader>
 
       {jobs.length === 0 ? (
-        <div className="mt-12 text-center text-gray-500">
-          <p className="text-lg">No pipelines yet.</p>
-          <p className="mt-1 text-sm">
-            Create your first pipeline to start sending.
-          </p>
-        </div>
+        <EmptyState
+          title="No pipelines yet."
+          description="Create your first pipeline to start sending."
+        />
       ) : (
-        <table className="mt-6 w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-gray-200 text-gray-500">
-              <th className="pb-2 font-medium">Name</th>
-              <th className="pb-2 font-medium">Data Connection</th>
-              <th className="pb-2 font-medium">Email Provider</th>
-              <th className="pb-2 font-medium">Schedule</th>
-              <th className="pb-2 font-medium">Next Run</th>
-              <th className="pb-2 font-medium">Created</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Name</TableHead>
+              <TableHead>Data Connection</TableHead>
+              <TableHead>Email Provider</TableHead>
+              <TableHead>Schedule</TableHead>
+              <TableHead>Next Run</TableHead>
+              <TableHead>Created</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {jobs.map((job) => (
-              <tr
+              <TableRow
                 key={job.id}
-                className="cursor-pointer border-b border-gray-100 hover:bg-gray-50"
+                className="cursor-pointer"
                 onClick={() =>
                   navigate({ to: '/jobs/$id', params: { id: job.id } })
                 }
               >
-                <td className="py-3 font-medium text-blue-600">
+                <TableCell className="font-medium text-primary">
                   {job.name}
-                </td>
-                <td className="py-3">
+                </TableCell>
+                <TableCell>
                   {connectionMap.get(job.connectionId) ?? (
-                    <span className="text-gray-400">Unknown</span>
+                    <span className="text-muted-foreground">Unknown</span>
                   )}
-                </td>
-                <td className="py-3">
+                </TableCell>
+                <TableCell>
                   {providerMap.get(job.providerId) ?? (
-                    <span className="text-gray-400">Unknown</span>
+                    <span className="text-muted-foreground">Unknown</span>
                   )}
-                </td>
-                <td className="py-3">
+                </TableCell>
+                <TableCell>
                   {job.schedule ? (
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-xs">{job.schedule}</span>
                       {!job.enabled && (
-                        <span className="rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-500">
+                        <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                           Paused
                         </span>
                       )}
                     </div>
                   ) : (
-                    <span className="text-gray-400 text-xs">Manual</span>
+                    <span className="text-xs text-muted-foreground">
+                      Manual
+                    </span>
                   )}
-                </td>
-                <td className="py-3 text-xs text-gray-500">
+                </TableCell>
+                <TableCell className="text-xs text-muted-foreground">
                   {job.schedule && job.enabled ? (
                     (() => {
                       const next = getNextRunTime(job.schedule)
@@ -127,16 +132,16 @@ function JobsList() {
                         : '\u2014'
                     })()
                   ) : (
-                    <span className="text-gray-300">&mdash;</span>
+                    <span className="text-muted-foreground/50">&mdash;</span>
                   )}
-                </td>
-                <td className="py-3 text-gray-500">
+                </TableCell>
+                <TableCell className="text-muted-foreground">
                   {new Date(job.createdAt).toLocaleDateString()}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       )}
     </div>
   )

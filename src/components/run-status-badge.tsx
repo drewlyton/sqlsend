@@ -1,3 +1,5 @@
+import { Badge } from '#/components/ui/badge'
+import { cn } from '#/lib/cn'
 import type { SerializableRun } from '#/functions/runs.functions'
 
 type RunStatusBadgeProps = {
@@ -7,49 +9,48 @@ type RunStatusBadgeProps = {
 
 const statusConfig: Record<
   string,
-  { label: string; className: string }
+  { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline'; className?: string }
 > = {
   pending: {
     label: 'Pending',
-    className: 'bg-gray-100 text-gray-700',
+    variant: 'secondary',
   },
   running: {
     label: 'Running',
-    className: 'bg-blue-100 text-blue-700',
+    variant: 'default',
   },
   completed: {
     label: 'Completed',
-    className: 'bg-green-100 text-green-700',
+    variant: 'outline',
+    className: 'border-success/30 text-success',
   },
   failed: {
     label: 'Failed',
-    className: 'bg-red-100 text-red-700',
+    variant: 'destructive',
   },
   cancelled: {
     label: 'Cancelled',
-    className: 'bg-yellow-100 text-yellow-700',
+    variant: 'outline',
+    className: 'border-warning/30 text-warning',
   },
 }
 
 /**
- * Status badge for a run. Shows yellow for completed-with-failures.
+ * Status badge for a run. Shows amber for completed-with-failures.
  */
 export function RunStatusBadge({ status, sendFailed = 0 }: RunStatusBadgeProps) {
-  // Special case: completed but with failures → yellow warning badge
   const isPartialFailure = status === 'completed' && sendFailed > 0
 
   const config = isPartialFailure
-    ? { label: 'Completed with errors', className: 'bg-yellow-100 text-yellow-700' }
+    ? { label: 'Completed with errors', variant: 'outline' as const, className: 'border-warning/30 text-warning' }
     : statusConfig[status] ?? statusConfig.pending!
 
   return (
-    <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${config.className}`}
-    >
+    <Badge variant={config.variant} className={cn(config.className)}>
       {status === 'running' && (
-        <span className="mr-1.5 h-2 w-2 animate-pulse rounded-full bg-blue-500" />
+        <span className="mr-0.5 h-2 w-2 animate-pulse rounded-full bg-primary" />
       )}
       {config.label}
-    </span>
+    </Badge>
   )
 }

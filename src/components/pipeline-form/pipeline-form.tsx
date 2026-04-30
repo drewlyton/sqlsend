@@ -1,0 +1,318 @@
+import { Loader2, RefreshCw, CheckCircle, XCircle } from 'lucide-react'
+import { Button } from '#/components/ui/button'
+import { Input } from '#/components/ui/input'
+import { Textarea } from '#/components/ui/textarea'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#/components/ui/select'
+import { Badge } from '#/components/ui/badge'
+import { Separator } from '#/components/ui/separator'
+import { QueryPreview } from '#/components/query-preview'
+import { SchedulePicker } from '#/components/schedule-picker'
+import { usePipelineForm } from './use-pipeline-form'
+import type { PipelineFormInitialValues } from './use-pipeline-form'
+import type { RedactedConnection } from '#/functions/connections.functions'
+import type { RedactedProvider } from '#/functions/providers.functions'
+
+interface PipelineFormProps {
+  mode: 'create' | 'edit'
+  connections: RedactedConnection[]
+  providers: RedactedProvider[]
+  initialValues?: PipelineFormInitialValues
+  onSubmit: (values: {
+    name: string
+    connectionId: string
+    providerId: string
+    sql: string
+    templateId: string
+    columnMapping: Record<string, string>
+    requiredVariables: string[]
+    schedule: string | null
+  }) => void
+  submitLabel: string
+  isPending: boolean
+  submitError?: Error | null
+  /** Extra actions rendered next to the submit button (e.g. Cancel). */
+  extraActions?: React.ReactNode
+}
+
+export function PipelineForm({
+  mode,
+  connections,
+  providers,
+  initialValues,
+  onSubmit,
+  submitLabel,
+  isPending,
+  submitError,
+  extraActions,
+}: PipelineFormProps) {
+  const form = usePipelineForm({ mode, connections, providers, initialValues })
+
+  function handleSubmit() {
+    onSubmit({
+      name: form.jobName.trim(),
+      connectionId: form.connectionId,
+      providerId: form.providerId,
+      sql: form.sql.trim(),
+      templateId: form.templateId.trim(),
+      columnMapping: form.columnMapping,
+      requiredVariables: form.requiredVariables,
+      schedule: form.schedule.trim() || null,
+    })
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Section 1: Connection + SQL */}
+      <div className="space-y-4">
+        <div>
+          <label className="mb-1.5 block text-sm font-medium text-foreground">
+            Data Connection <span className="text-destructive">*</span>
+          </label>
+          <Select
+            value={form.connectionId}
+            onValueChange={form.setConnectionId}
+          >
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="Select a data connection..." />
+            </SelectTrigger>
+            <SelectContent>
+              {connections.map((conn) => (
+                <SelectItem key={conn.id} value={conn.id}>
+                  {conn.name} ({conn.type})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div>
+          <label htmlFor="sql" className="mb-1.5 block text-sm font-medium text-foreground">
+            SQL Query <span className="text-destructive">*</span>
+          </label>
+          <Textarea
+            id="sql"
+            value={form.sql}
+            onChange={(e) => form.setSql(e.target.value)}
+            placeholder="SELECT email, first_name, trial_end_date FROM users WHERE ..."
+            rows={6}
+            className="font-mono"
+          />
+        </div>
+
+        <QueryPreview
+          preview={form.preview}
+          sql={form.sql}
+          canRerun={!!form.connectionId && !!form.sql.trim()}
+        />
+      </div>
+
+      <Separator />
+
+      {/* Section 2: Provider + Template */}
+      <div className="space-y-4">
+        <div>
+          <label className="mb-1.5 block text-sm font-medium text-foreground">
+            Email Provider <span className="text-destructive">*</span>
+          </label>
+          <Select
+            value={form.providerId}
+            onValueChange={form.setProviderId}
+          >
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="Select an email provider..." />
+            </SelectTrigger>
+            <SelectContent>
+              {providers.map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.name} ({p.type})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div>
+          <label htmlFor="templateId" className="mb-1.5 block text-sm font-medium text-foreground">
+            Template / Workflow ID <span className="text-destructive">*</span>
+          </label>
+          <Input
+            id="templateId"
+            type="text"
+            value={form.templateId}
+            onChange={(e) => form.setTemplateId(e.target.value)}
+            placeholder="e.g. trial-expiring-reminder"
+          />
+          {form.templateVarsMutation.isPending && (
+            <span className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Loader2 className="h-3 w-3 animate-spin" />
+              Fetching variables...
+            </span>
+          )}
+          {form.templateVarsMutation.isError && (
+            <p className="mt-1 text-xs text-destructive">
+              Failed to fetch variables:{' '}
+              {form.templateVarsMutation.error instanceof Error
+                ? form.templateVarsMutation.error.message
+                : 'Unknown error'}
+            </p>
+          )}
+        </div>
+
+        {/* Template variable pills (3-way: green/red/gray) */}
+        {form.requiredVariables.length > 0 && (
+          <div>
+            <div className="flex items-center gap-2">
+              <label className="block text-sm font-medium text-foreground">
+                Template Variables
+              </label>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                onClick={() =>
+                  form.templateVarsMutation.mutate({
+                    pId: form.providerId,
+                    tId: form.templateId,
+                  })
+                }
+                disabled={
+                  !form.providerId ||
+                  !form.templateId.trim() ||
+                  form.templateVarsMutation.isPending
+                }
+                title="Re-fetch variables"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {form.requiredVariables.map((name) => {
+                const isMapped = Object.values(form.columnMapping).includes(name)
+                const hasPreview = form.previewColumns.length > 0
+                const isSatisfied = hasPreview && isMapped
+
+                return (
+                  <Badge
+                    key={name}
+                    variant="outline"
+                    className={
+                      isSatisfied
+                        ? 'border-success/30 text-success'
+                        : hasPreview
+                          ? 'border-destructive/30 text-destructive'
+                          : 'border-border text-muted-foreground'
+                    }
+                  >
+                    {isSatisfied ? (
+                      <CheckCircle className="h-3 w-3" />
+                    ) : hasPreview ? (
+                      <XCircle className="h-3 w-3" />
+                    ) : null}
+                    {name}
+                  </Badge>
+                )
+              })}
+            </div>
+
+            <VariableWarning
+              requiredVariables={form.requiredVariables}
+              columnMapping={form.columnMapping}
+              hasPreview={form.previewColumns.length > 0}
+            />
+          </div>
+        )}
+      </div>
+
+      <Separator />
+
+      {/* Section 3: Name + Schedule */}
+      <div className="space-y-4">
+        <div>
+          <label htmlFor="jobName" className="mb-1.5 block text-sm font-medium text-foreground">
+            Pipeline Name <span className="text-destructive">*</span>
+          </label>
+          <Input
+            id="jobName"
+            type="text"
+            value={form.jobName}
+            onChange={(e) => form.setJobName(e.target.value)}
+            placeholder="Trial Expiring Reminder"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="schedule" className="mb-1.5 block text-sm font-medium text-foreground">
+            Schedule{' '}
+            <span className="font-normal text-muted-foreground">(optional)</span>
+          </label>
+          <SchedulePicker
+            id="schedule"
+            value={form.schedule}
+            onChange={form.setSchedule}
+          />
+        </div>
+      </div>
+
+      {submitError && (
+        <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {submitError instanceof Error
+            ? submitError.message
+            : 'An error occurred'}
+        </div>
+      )}
+
+      <div className="flex gap-3">
+        <Button
+          onClick={handleSubmit}
+          disabled={!form.isFormValid || isPending}
+        >
+          {isPending && <Loader2 className="animate-spin" data-icon="inline-start" />}
+          {submitLabel}
+        </Button>
+        {extraActions}
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Internal sub-component
+// ---------------------------------------------------------------------------
+
+function VariableWarning({
+  requiredVariables,
+  columnMapping,
+  hasPreview,
+}: {
+  requiredVariables: string[]
+  columnMapping: Record<string, string>
+  hasPreview: boolean
+}) {
+  const unmet = requiredVariables.filter(
+    (name) => !(hasPreview && Object.values(columnMapping).includes(name)),
+  )
+
+  if (unmet.length === 0) return null
+
+  if (!hasPreview) {
+    return (
+      <p className="mt-2 text-xs text-muted-foreground">
+        Run a query preview above to check if these variables can be satisfied
+        by your query columns.
+      </p>
+    )
+  }
+
+  return (
+    <p className="mt-2 text-xs text-destructive">
+      {unmet.length === 1
+        ? `"${unmet[0]}" doesn't match any query column. Update your SQL to return a column with this name.`
+        : `${unmet.length} variables don't match any query columns. Update your SQL to return columns matching these names.`}
+    </p>
+  )
+}

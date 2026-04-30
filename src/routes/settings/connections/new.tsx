@@ -2,7 +2,6 @@ import {
   createFileRoute,
   useNavigate,
   useRouteContext,
-  Link,
 } from '@tanstack/react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { createConnection } from '#/functions/connections.functions'
@@ -10,7 +9,8 @@ import {
   ConnectionForm,
   type ConnectionFormValues,
 } from '#/components/connection-form'
-import { ChevronLeft } from 'lucide-react'
+import { BackLink } from '#/components/layout/back-link'
+import { PageHeader } from '#/components/layout/page-header'
 
 export const Route = createFileRoute('/settings/connections/new')({
   component: NewConnection,
@@ -61,32 +61,23 @@ function NewConnection() {
 
   return (
     <div className="mx-auto max-w-xl">
-      <Link
-        to="/settings"
-        className="mb-4 inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700"
-      >
-        <ChevronLeft className="h-4 w-4" />
-        Back to Settings
-      </Link>
-
-      <h2 className="text-2xl font-bold">New Data Connection</h2>
-      <div className="mt-6">
-        <ConnectionForm
-          initialValues={emptyValues}
-          devMode={devMode ?? false}
-          mode="create"
-          onSubmit={(values) => saveMutation.mutate(values)}
-          isSaving={saveMutation.isPending}
-          saveError={
-            saveMutation.isError
-              ? saveMutation.error instanceof Error
-                ? saveMutation.error.message
-                : 'Failed to save data connection'
-              : undefined
-          }
-          submitLabel="Save Data Connection"
-        />
-      </div>
+      <BackLink to="/settings" label="Back to Settings" />
+      <PageHeader title="New Data Connection" />
+      <ConnectionForm
+        initialValues={emptyValues}
+        devMode={devMode ?? false}
+        mode="create"
+        onSubmit={(values) => saveMutation.mutate(values)}
+        isSaving={saveMutation.isPending}
+        saveError={
+          saveMutation.isError
+            ? saveMutation.error instanceof Error
+              ? saveMutation.error.message
+              : 'Failed to save data connection'
+            : undefined
+        }
+        submitLabel="Save Data Connection"
+      />
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   getRunFn,
@@ -10,9 +10,21 @@ import {
 import type { SerializableRunDetails } from '#/functions/runs.functions'
 import type { RowResult, RowStatusFilter } from '#/db/queries/files'
 import { RunStatusBadge } from '#/components/run-status-badge'
+import { BackLink } from '#/components/layout/back-link'
+import { DetailGrid } from '#/components/layout/detail-grid'
+import { Badge } from '#/components/ui/badge'
+import { Button } from '#/components/ui/button'
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableHead,
+  TableRow,
+  TableCell,
+} from '#/components/ui/table'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '#/components/ui/tabs'
 import {
   Loader2,
-  ChevronLeft,
   XCircle,
   ChevronDown,
   ChevronRight,
@@ -98,7 +110,7 @@ function RunDetail() {
 
   if (!run) {
     return (
-      <div className="text-center text-gray-500">
+      <div className="text-center text-muted-foreground">
         <h2 className="text-2xl font-bold">Run not found</h2>
       </div>
     )
@@ -108,29 +120,29 @@ function RunDetail() {
   const totalResults = resultsData?.total ?? 0
   const totalPages = Math.ceil(totalResults / RESULTS_PAGE_SIZE)
 
+  const tabValue = statusFilter ?? 'all'
+
   return (
     <div>
       {/* Breadcrumb */}
-      <Link
+      <BackLink
         to="/jobs/$id"
         params={{ id: jobId }}
-        className="mb-4 inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700"
-      >
-        <ChevronLeft className="h-4 w-4" />
-        Back to {run.jobName}
-      </Link>
+        label={`Back to ${run.jobName}`}
+      />
 
       {/* Header */}
       <div className="flex items-center gap-3">
-        <h2 className="text-2xl font-bold">Run</h2>
+        <h2 className="text-2xl font-bold text-foreground">Run</h2>
         <RunStatusBadge status={run.status} sendFailed={run.sendFailed} />
 
         {isActive && (
-          <button
-            type="button"
+          <Button
+            variant="destructive"
+            size="sm"
+            className="ml-auto"
             onClick={() => cancelMutation.mutate()}
             disabled={cancelMutation.isPending}
-            className="ml-auto flex items-center gap-2 rounded border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
           >
             {cancelMutation.isPending ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -138,53 +150,49 @@ function RunDetail() {
               <XCircle className="h-4 w-4" />
             )}
             Cancel Run
-          </button>
+          </Button>
         )}
       </div>
 
       {/* Meta */}
-      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4">
-        <div>
-          <dt className="font-medium text-gray-500">Trigger</dt>
-          <dd className="mt-0.5 capitalize">{run.trigger}</dd>
-        </div>
-        <div>
-          <dt className="font-medium text-gray-500">Started</dt>
-          <dd className="mt-0.5">
-            {run.startedAt
-              ? new Date(run.startedAt).toLocaleString()
-              : 'Not yet'}
-          </dd>
-        </div>
-        <div>
-          <dt className="font-medium text-gray-500">Completed</dt>
-          <dd className="mt-0.5">
-            {run.completedAt
-              ? new Date(run.completedAt).toLocaleString()
-              : run.status === 'running'
-                ? 'In progress...'
-                : 'N/A'}
-          </dd>
-        </div>
-        <div>
-          <dt className="font-medium text-gray-500">Rows</dt>
-          <dd className="mt-0.5">
-            {run.rowCount != null ? run.rowCount.toLocaleString() : 'N/A'}
-          </dd>
-        </div>
-        {run.maxRetries > 0 && (
-          <div>
-            <dt className="font-medium text-gray-500">Attempt</dt>
-            <dd className="mt-0.5">
-              {run.attempts + 1} of {run.maxRetries + 1}
-            </dd>
-          </div>
-        )}
-      </dl>
+      <div className="mt-4">
+        <DetailGrid
+          columns={4}
+          items={[
+            { label: 'Trigger', value: <span className="capitalize">{run.trigger}</span> },
+            {
+              label: 'Started',
+              value: run.startedAt
+                ? new Date(run.startedAt).toLocaleString()
+                : 'Not yet',
+            },
+            {
+              label: 'Completed',
+              value: run.completedAt
+                ? new Date(run.completedAt).toLocaleString()
+                : run.status === 'running'
+                  ? 'In progress...'
+                  : 'N/A',
+            },
+            {
+              label: 'Rows',
+              value: run.rowCount != null ? run.rowCount.toLocaleString() : 'N/A',
+            },
+            ...(run.maxRetries > 0
+              ? [
+                  {
+                    label: 'Attempt',
+                    value: `${run.attempts + 1} of ${run.maxRetries + 1}`,
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </div>
 
       {/* Retry info banner */}
       {run.status === 'pending' && run.attempts > 0 && run.nextRetryAt && (
-        <div className="mt-4 rounded border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-700">
+        <div className="mt-4 rounded border border-primary/30 bg-primary/10 px-4 py-3 text-sm text-primary">
           Retry attempt {run.attempts + 1} — scheduled for{' '}
           {new Date(run.nextRetryAt).toLocaleString()}
         </div>
@@ -192,20 +200,20 @@ function RunDetail() {
 
       {/* Summary stats */}
       <div className="mt-6">
-        <h3 className="text-lg font-semibold">Send Summary</h3>
+        <h3 className="text-lg font-semibold text-foreground">Send Summary</h3>
         <SendSummary run={run} />
       </div>
 
       {/* Error message */}
       {run.error && (
-        <div className="mt-4 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="mt-4 rounded border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
           <strong>Error:</strong> {run.error}
         </div>
       )}
 
       {/* Cancellation message */}
       {run.status === 'cancelled' && (
-        <div className="mt-4 rounded border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-700">
+        <div className="mt-4 rounded border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning">
           Run was cancelled.{' '}
           {run.sendAttempted > 0 &&
             `${run.sendSucceeded} of ${run.sendAttempted} sent before cancellation.`}
@@ -216,9 +224,9 @@ function RunDetail() {
       {resultsData && (resultsData.results.length > 0 || statusFilter) && (
         <div className="mt-8">
           <div className="flex items-center justify-between">
-            <h3 className="text-lg font-semibold">
+            <h3 className="text-lg font-semibold text-foreground">
               Row Results{' '}
-              <span className="text-sm font-normal text-gray-500">
+              <span className="text-sm font-normal text-muted-foreground">
                 ({totalResults} total)
               </span>
             </h3>
@@ -226,44 +234,48 @@ function RunDetail() {
           </div>
 
           {/* Status filter tabs */}
-          <div className="mt-3 flex gap-1 rounded-lg border border-gray-200 bg-gray-50 p-1">
-            {(
-              [
-                { value: undefined, label: 'All', count: run.sendAttempted },
-                { value: 'sent' as const, label: 'Sent', count: run.sendSucceeded },
-                { value: 'failed' as const, label: 'Failed', count: run.sendFailed },
-                {
-                  value: 'skipped' as const,
-                  label: 'Skipped',
-                  count: run.sendAttempted - run.sendSucceeded - run.sendFailed,
-                },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.label}
-                type="button"
-                onClick={() => {
-                  setStatusFilter(tab.value)
-                  setResultsPage(0)
-                }}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                  statusFilter === tab.value
-                    ? 'bg-white text-gray-900 shadow-sm'
-                    : 'text-gray-500 hover:text-gray-700'
-                }`}
-              >
-                {tab.label}
-                {tab.count > 0 && (
-                  <span className="ml-1.5 text-gray-400">{tab.count}</span>
+          <Tabs
+            value={tabValue}
+            onValueChange={(value) => {
+              setStatusFilter(value === 'all' ? undefined : (value as RowStatusFilter))
+              setResultsPage(0)
+            }}
+            className="mt-3"
+          >
+            <TabsList>
+              <TabsTrigger value="all">
+                All
+                {run.sendAttempted > 0 && (
+                  <span className="ml-1.5 text-muted-foreground">{run.sendAttempted}</span>
                 )}
-              </button>
-            ))}
-          </div>
+              </TabsTrigger>
+              <TabsTrigger value="sent">
+                Sent
+                {run.sendSucceeded > 0 && (
+                  <span className="ml-1.5 text-muted-foreground">{run.sendSucceeded}</span>
+                )}
+              </TabsTrigger>
+              <TabsTrigger value="failed">
+                Failed
+                {run.sendFailed > 0 && (
+                  <span className="ml-1.5 text-muted-foreground">{run.sendFailed}</span>
+                )}
+              </TabsTrigger>
+              <TabsTrigger value="skipped">
+                Skipped
+                {run.sendAttempted - run.sendSucceeded - run.sendFailed > 0 && (
+                  <span className="ml-1.5 text-muted-foreground">
+                    {run.sendAttempted - run.sendSucceeded - run.sendFailed}
+                  </span>
+                )}
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
 
           {resultsData.results.length > 0 ? (
             <ResultsTable results={resultsData.results} />
           ) : (
-            <p className="mt-4 text-sm text-gray-500">
+            <p className="mt-4 text-sm text-muted-foreground">
               No {statusFilter} results.
             </p>
           )}
@@ -271,28 +283,28 @@ function RunDetail() {
           {/* Pagination */}
           {totalPages > 1 && (
             <div className="mt-4 flex items-center justify-between text-sm">
-              <span className="text-gray-500">
+              <span className="text-muted-foreground">
                 Page {resultsPage + 1} of {totalPages}
               </span>
               <div className="flex gap-2">
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
+                  size="sm"
                   onClick={() => setResultsPage((p) => Math.max(0, p - 1))}
                   disabled={resultsPage === 0}
-                  className="rounded border border-gray-300 px-3 py-1 text-sm hover:bg-gray-50 disabled:opacity-50"
                 >
                   Previous
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
                   onClick={() =>
                     setResultsPage((p) => Math.min(totalPages - 1, p + 1))
                   }
                   disabled={resultsPage >= totalPages - 1}
-                  className="rounded border border-gray-300 px-3 py-1 text-sm hover:bg-gray-50 disabled:opacity-50"
                 >
                   Next
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -301,15 +313,15 @@ function RunDetail() {
 
       {/* Pending state */}
       {run.status === 'pending' && (
-        <div className="mt-8 flex items-center gap-3 rounded border border-gray-200 bg-gray-50 px-4 py-6 text-sm text-gray-500">
-          <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
+        <div className="mt-8 flex items-center gap-3 rounded border border-border bg-muted px-4 py-6 text-sm text-muted-foreground">
+          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           Waiting for worker to pick up this run...
         </div>
       )}
 
       {/* Running with no results yet */}
       {run.status === 'running' && (!resultsData || resultsData.results.length === 0) && (
-        <div className="mt-8 flex items-center gap-3 rounded border border-blue-200 bg-blue-50 px-4 py-6 text-sm text-blue-700">
+        <div className="mt-8 flex items-center gap-3 rounded border border-primary/30 bg-primary/10 px-4 py-6 text-sm text-primary">
           <Loader2 className="h-5 w-5 animate-spin" />
           Executing query and sending...
         </div>
@@ -327,7 +339,7 @@ function SendSummary({ run }: { run: SerializableRunDetails }) {
 
   if (run.status === 'pending') {
     return (
-      <p className="mt-2 text-sm text-gray-500">
+      <p className="mt-2 text-sm text-muted-foreground">
         Waiting for execution to start...
       </p>
     )
@@ -336,14 +348,14 @@ function SendSummary({ run }: { run: SerializableRunDetails }) {
   return (
     <div className="mt-2 flex gap-6 text-sm">
       <div className="flex items-center gap-2">
-        <span className="h-2.5 w-2.5 rounded-full bg-green-500" />
+        <span className="h-2.5 w-2.5 rounded-full bg-success" />
         <span>
           <strong>{run.sendSucceeded}</strong> sent
         </span>
       </div>
       {skipped > 0 && (
         <div className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-full bg-gray-400" />
+          <span className="h-2.5 w-2.5 rounded-full bg-muted-foreground" />
           <span>
             <strong>{skipped}</strong> skipped
           </span>
@@ -351,14 +363,14 @@ function SendSummary({ run }: { run: SerializableRunDetails }) {
       )}
       {run.sendFailed > 0 && (
         <div className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-full bg-red-500" />
+          <span className="h-2.5 w-2.5 rounded-full bg-destructive" />
           <span>
             <strong>{run.sendFailed}</strong> failed
           </span>
         </div>
       )}
       {run.status === 'running' && (
-        <span className="text-gray-400">
+        <span className="text-muted-foreground">
           ({run.sendAttempted} / {run.rowCount ?? '?'} processed)
         </span>
       )}
@@ -370,25 +382,23 @@ function ResultsTable({ results }: { results: RowResult[] }) {
   const [expandedRow, setExpandedRow] = useState<number | null>(null)
 
   return (
-    <div className="mt-2 overflow-x-auto rounded border border-gray-200">
-      <table className="w-full text-left text-sm">
-        <thead>
-          <tr className="border-b border-gray-200 bg-gray-50">
-            <th className="w-8 px-3 py-2" />
-            <th className="px-3 py-2 font-medium text-gray-700">Row</th>
-            <th className="px-3 py-2 font-medium text-gray-700">Recipient</th>
-            <th className="px-3 py-2 font-medium text-gray-700">Status</th>
-            <th className="px-3 py-2 font-medium text-gray-700">
-              Message ID
-            </th>
-          </tr>
-        </thead>
-        <tbody>
+    <div className="mt-2 rounded border border-border">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-8" />
+            <TableHead>Row</TableHead>
+            <TableHead>Recipient</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead>Message ID</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {results.map((result) => (
             <>
-              <tr
+              <TableRow
                 key={result.rowIndex}
-                className={`border-b border-gray-100 ${result.error ? 'cursor-pointer hover:bg-gray-50' : ''}`}
+                className={result.error ? 'cursor-pointer' : ''}
                 onClick={() =>
                   result.error &&
                   setExpandedRow(
@@ -396,7 +406,7 @@ function ResultsTable({ results }: { results: RowResult[] }) {
                   )
                 }
               >
-                <td className="px-3 py-2 text-gray-400">
+                <TableCell className="text-muted-foreground">
                   {result.error ? (
                     expandedRow === result.rowIndex ? (
                       <ChevronDown className="h-4 w-4" />
@@ -404,33 +414,33 @@ function ResultsTable({ results }: { results: RowResult[] }) {
                       <ChevronRight className="h-4 w-4" />
                     )
                   ) : null}
-                </td>
-                <td className="px-3 py-2 font-mono text-xs text-gray-500">
+                </TableCell>
+                <TableCell className="font-mono text-xs text-muted-foreground">
                   {result.rowIndex}
-                </td>
-                <td className="px-3 py-2 font-mono text-xs">
+                </TableCell>
+                <TableCell className="font-mono text-xs">
                   {result.recipientId}
-                </td>
-                <td className="px-3 py-2">
+                </TableCell>
+                <TableCell>
                   <RowStatusBadge status={result.status} />
-                </td>
-                <td className="px-3 py-2 font-mono text-xs text-gray-500">
+                </TableCell>
+                <TableCell className="font-mono text-xs text-muted-foreground">
                   {result.providerMessageId ?? '—'}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
               {expandedRow === result.rowIndex && result.error && (
-                <tr key={`${result.rowIndex}-error`}>
-                  <td colSpan={5} className="bg-gray-50 px-6 py-3">
-                    <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                <TableRow key={`${result.rowIndex}-error`}>
+                  <TableCell colSpan={5} className="bg-muted px-6 py-3">
+                    <div className="rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
                       {result.error}
                     </div>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               )}
             </>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   )
 }
@@ -468,11 +478,11 @@ function DownloadLogButton({ runId }: { runId: string }) {
   }
 
   return (
-    <button
-      type="button"
+    <Button
+      variant="outline"
+      size="sm"
       onClick={handleDownload}
       disabled={isDownloading}
-      className="flex items-center gap-2 rounded border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
     >
       {isDownloading ? (
         <Loader2 className="h-4 w-4 animate-spin" />
@@ -480,24 +490,22 @@ function DownloadLogButton({ runId }: { runId: string }) {
         <Download className="h-4 w-4" />
       )}
       Download log
-    </button>
+    </Button>
   )
 }
 
 function RowStatusBadge({ status }: { status: RowResult['status'] }) {
   const config = {
-    sent: { label: 'Sent', className: 'bg-green-100 text-green-700' },
-    failed: { label: 'Failed', className: 'bg-red-100 text-red-700' },
-    skipped: { label: 'Skipped', className: 'bg-gray-100 text-gray-600' },
+    sent: { label: 'Sent', variant: 'outline' as const, className: 'border-success/30 text-success' },
+    failed: { label: 'Failed', variant: 'destructive' as const },
+    skipped: { label: 'Skipped', variant: 'secondary' as const },
   }
 
   const c = config[status]
 
   return (
-    <span
-      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${c.className}`}
-    >
+    <Badge variant={c.variant} className={c.className}>
       {c.label}
-    </span>
+    </Badge>
   )
 }

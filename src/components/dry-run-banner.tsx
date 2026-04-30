@@ -1,4 +1,5 @@
 import { CheckCircle, XCircle, AlertTriangle } from 'lucide-react'
+import { Alert, AlertTitle, AlertDescription } from '#/components/ui/alert'
 import { ResultsTable } from '#/components/results-table'
 import type { SerializableDryRunResult } from '#/functions/jobs.functions'
 
@@ -8,18 +9,16 @@ type DryRunBannerProps = {
 
 /**
  * Renders a dry-run result as a color-coded banner:
- * - null → gray "No dry-run results yet"
- * - error → red error box
- * - valid → green "Ready to send"
- * - invalid → red with missing variables listed
- * - unmapped columns → yellow informational (shown alongside green or red)
- *
- * Also renders sample rows if available.
+ * - null: muted "No dry-run results yet"
+ * - error: destructive alert
+ * - valid: green alert "Ready to send"
+ * - invalid: destructive alert with missing variables
+ * - unmapped columns: amber informational warning
  */
 export function DryRunBanner({ result }: DryRunBannerProps) {
   if (!result) {
     return (
-      <p className="text-sm text-gray-500">
+      <p className="text-sm text-muted-foreground">
         No dry-run results yet.
       </p>
     )
@@ -27,13 +26,11 @@ export function DryRunBanner({ result }: DryRunBannerProps) {
 
   if (result.error) {
     return (
-      <div className="rounded border border-red-200 bg-red-50 px-4 py-3">
-        <div className="flex items-center gap-2 text-sm font-medium text-red-700">
-          <XCircle className="h-4 w-4" />
-          Dry-run error
-        </div>
-        <p className="mt-1 text-sm text-red-600">{result.error}</p>
-      </div>
+      <Alert variant="destructive">
+        <XCircle />
+        <AlertTitle>Dry-run error</AlertTitle>
+        <AlertDescription>{result.error}</AlertDescription>
+      </Alert>
     )
   }
 
@@ -41,49 +38,44 @@ export function DryRunBanner({ result }: DryRunBannerProps) {
 
   return (
     <div className="space-y-3">
-      {/* Status banner */}
       {result.valid ? (
-        <div className="rounded border border-green-200 bg-green-50 px-4 py-3">
-          <div className="flex items-center gap-2 text-sm font-medium text-green-700">
-            <CheckCircle className="h-4 w-4" />
-            All variables mapped. Ready to send.
-          </div>
-        </div>
+        <Alert className="border-success/30 text-success">
+          <CheckCircle />
+          <AlertTitle>All variables mapped. Ready to send.</AlertTitle>
+        </Alert>
       ) : (
-        <div className="rounded border border-red-200 bg-red-50 px-4 py-3">
-          <div className="flex items-center gap-2 text-sm font-medium text-red-700">
-            <XCircle className="h-4 w-4" />
+        <Alert variant="destructive">
+          <XCircle />
+          <AlertTitle>
             Missing variables:{' '}
             <span className="font-mono">
               {result.missingVariables.join(', ')}
             </span>
-          </div>
-          <p className="mt-1 text-sm text-red-600">
+          </AlertTitle>
+          <AlertDescription>
             These template variables have no mapped query column.
-          </p>
-        </div>
+          </AlertDescription>
+        </Alert>
       )}
 
-      {/* Unmapped columns warning */}
       {hasUnmapped && (
-        <div className="rounded border border-yellow-200 bg-yellow-50 px-4 py-3">
-          <div className="flex items-center gap-2 text-sm font-medium text-yellow-700">
-            <AlertTriangle className="h-4 w-4" />
+        <Alert className="border-warning/30 text-warning">
+          <AlertTriangle />
+          <AlertTitle>
             Unmapped columns:{' '}
             <span className="font-mono">
               {result.unmappedColumns.join(', ')}
             </span>
-          </div>
-          <p className="mt-1 text-sm text-yellow-600">
+          </AlertTitle>
+          <AlertDescription>
             These query columns are not used by the template (informational).
-          </p>
-        </div>
+          </AlertDescription>
+        </Alert>
       )}
 
-      {/* Sample rows */}
       {result.sampleRows.length > 0 && result.queryColumns.length > 0 && (
         <div>
-          <h4 className="text-sm font-medium text-gray-700">
+          <h4 className="text-sm font-medium text-foreground">
             Sample rows ({result.rowCount} total)
           </h4>
           <div className="mt-2">
