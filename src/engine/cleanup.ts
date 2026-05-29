@@ -3,7 +3,10 @@ import { dirname } from 'node:path'
 import {
   getExpiredResultFiles,
   deleteResultFileRecord,
+  getExpiredAudienceFiles,
+  deleteAudienceFileRecord,
 } from '#/db/queries/runs'
+import { getRowsFilePath, getRunEventsPath } from '#/db/queries/files'
 
 // ---------------------------------------------------------------------------
 // Cleanup task — periodic deletion of old run result files
@@ -41,8 +44,9 @@ export function runCleanup(): void {
   )
 
   const expired = getExpiredResultFiles(retentionDays, KEEP_RECENT_PER_JOB)
+  const expiredAudience = getExpiredAudienceFiles(retentionDays, KEEP_RECENT_PER_JOB)
 
-  if (expired.length === 0) {
+  if (expired.length === 0 && expiredAudience.length === 0) {
     console.log('[cleanup] No expired files to clean up')
     return
   }
@@ -50,36 +54,77 @@ export function runCleanup(): void {
   let deletedCount = 0
   let freedBytes = 0
 
+  // Clean up expired result files
   for (const file of expired) {
     try {
-      // Delete the NDJSON file from disk
       if (existsSync(file.filePath)) {
         unlinkSync(file.filePath)
-
-        // Try to remove the parent directory (run directory) if empty
-        try {
-          rmSync(dirname(file.filePath), { recursive: false })
-        } catch {
-          // Directory not empty or doesn't exist — fine
-        }
       }
 
-      // Delete the database record
       deleteResultFileRecord(file.runId)
 
       deletedCount++
       freedBytes += file.sizeBytes
     } catch (err) {
       console.error(
-        `[cleanup] Failed to clean up run ${file.runId}:`,
+        `[cleanup] Failed to clean up run result ${file.runId}:`,
         err instanceof Error ? err.message : err,
       )
     }
   }
 
+  // Clean up expired audience files
+  for (const file of expiredAudience) {
+    try {
+      if (existsSync(file.filePath)) {
+        unlinkSync(file.filePath)
+      }
+
+      deleteAudienceFileRecord(file.runId)
+
+      deletedCount++
+      freedBytes += file.sizeBytes
+    } catch (err) {
+      console.error(
+        `[cleanup] Failed to clean up audience file ${file.runId}:`,
+        err instanceof Error ? err.message : err,
+      )
+    }
+  }
+
+  // Clean up rows.ndjson files and try to remove empty run directories
+  const cleanedRunIds = new Set([
+    ...expired.map((f) => f.runId),
+    ...expiredAudience.map((f) => f.runId),
+  ])
+  for (const runId of cleanedRunIds) {
+    // Delete the rows file and events file (no DB records — paths are deterministic)
+    for (const getPath of [getRowsFilePath, getRunEventsPath]) {
+      try {
+        const filePath = getPath(runId)
+        if (existsSync(filePath)) {
+          unlinkSync(filePath)
+          deletedCount++
+        }
+      } catch {
+        // Ignore — file might not exist
+      }
+    }
+
+    // Try to remove the parent directory (run directory) if now empty
+    const anyFile = expired.find((f) => f.runId === runId) ?? expiredAudience.find((f) => f.runId === runId)
+    if (anyFile) {
+      try {
+        rmSync(dirname(anyFile.filePath), { recursive: false })
+      } catch {
+        // Directory not empty or doesn't exist — fine
+      }
+    }
+  }
+
   const freedMB = (freedBytes / (1024 * 1024)).toFixed(1)
   console.log(
-    `[cleanup] Cleaned up ${deletedCount} run result file(s) (${freedMB} MB)`,
+    `[cleanup] Cleaned up ${deletedCount} file(s) (${freedMB} MB)`,
   )
 }
 

@@ -9,7 +9,7 @@ import type {
   TestResult,
   RecipientColumn,
 } from '../types'
-import { createRateLimiter, type RateLimiter } from '../rate-limiter'
+import { createRateLimiter, type ConcurrentRateLimiter } from '../rate-limiter'
 
 /**
  * Loops provider implementation.
@@ -21,7 +21,7 @@ import { createRateLimiter, type RateLimiter } from '../rate-limiter'
  */
 export class LoopsProvider implements SendProvider {
   private client: LoopsClient
-  private rateLimiter: RateLimiter
+  private rateLimiter: ConcurrentRateLimiter
 
   constructor(private config: LoopsConfig) {
     this.client = new LoopsClient(config.apiKey.trim())
@@ -151,15 +151,24 @@ export class LoopsProvider implements SendProvider {
   }
 
   /**
-   * Send transactional emails to multiple recipients sequentially
-   * with rate limiting. Loops does not have a batch API.
+   * Send transactional emails to multiple recipients concurrently
+   * with rate limiting. Loops does not have a batch API, so each
+   * message is an individual API call gated by the rate limiter.
    */
   async sendBatch(paramsList: SendParams[]): Promise<SendResult[]> {
-    const results: SendResult[] = []
-    for (const params of paramsList) {
-      await this.rateLimiter.wait()
-      results.push(await this.send(params))
-    }
+    const results: SendResult[] = new Array(paramsList.length)
+
+    await Promise.all(
+      paramsList.map(async (params, i) => {
+        await this.rateLimiter.acquire()
+        try {
+          results[i] = await this.send(params)
+        } finally {
+          this.rateLimiter.release()
+        }
+      }),
+    )
+
     return results
   }
 }

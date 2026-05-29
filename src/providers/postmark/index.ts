@@ -9,7 +9,7 @@ import type {
   TestResult,
   RecipientColumn,
 } from '../types'
-import { createRateLimiter, type RateLimiter } from '../rate-limiter'
+import { createRateLimiter, type ConcurrentRateLimiter } from '../rate-limiter'
 
 /** Maximum messages per batch call to Postmark. */
 const BATCH_SIZE = 500
@@ -29,7 +29,7 @@ const BATCH_SIZE = 500
  */
 export class PostmarkProvider implements SendProvider {
   private client: ServerClient
-  private rateLimiter: RateLimiter
+  private rateLimiter: ConcurrentRateLimiter
 
   constructor(private config: PostmarkConfig) {
     this.client = new ServerClient(config.serverToken.trim())
@@ -184,61 +184,77 @@ export class PostmarkProvider implements SendProvider {
    * failures don't fail the entire batch.
    */
   async sendBatch(paramsList: SendParams[]): Promise<SendResult[]> {
-    const results: SendResult[] = []
-
-    // Chunk into groups of BATCH_SIZE
+    // Chunk into groups of BATCH_SIZE (500), then send chunks concurrently
+    // via the rate limiter.
+    const chunks: SendParams[][] = []
     for (let i = 0; i < paramsList.length; i += BATCH_SIZE) {
-      const chunk = paramsList.slice(i, i + BATCH_SIZE)
+      chunks.push(paramsList.slice(i, i + BATCH_SIZE))
+    }
 
-      await this.rateLimiter.wait()
-
-      const messages = chunk.map((params) => {
-        const templateKey = isNumericId(params.templateId)
-          ? { TemplateId: Number(params.templateId) }
-          : { TemplateAlias: params.templateId }
-
-        return {
-          ...templateKey,
-          From: this.config.senderEmail,
-          To: params.recipient.email,
-          TemplateModel: params.variables,
+    const chunkResults = await Promise.all(
+      chunks.map(async (chunk) => {
+        await this.rateLimiter.acquire()
+        try {
+          return await this.sendChunk(chunk)
+        } finally {
+          this.rateLimiter.release()
         }
-      })
+      }),
+    )
 
-      try {
-        const responses = await this.client.sendEmailBatchWithTemplates(messages)
+    return chunkResults.flat()
+  }
 
-        for (let j = 0; j < responses.length; j++) {
-          const res = responses[j]!
-          const params = chunk[j]!
+  /**
+   * Send a single chunk (up to 500 messages) via Postmark's native batch API.
+   * Returns per-message results; individual failures don't fail the chunk.
+   */
+  private async sendChunk(chunk: SendParams[]): Promise<SendResult[]> {
+    const messages = chunk.map((params) => {
+      const templateKey = isNumericId(params.templateId)
+        ? { TemplateId: Number(params.templateId) }
+        : { TemplateAlias: params.templateId }
 
-          if (res.ErrorCode !== 0) {
-            results.push({
-              success: false,
-              recipientId: params.recipient.email,
-              error: `Postmark error ${res.ErrorCode}: ${res.Message}`,
-            })
-          } else {
-            results.push({
-              success: true,
-              recipientId: params.recipient.email,
-              providerMessageId: res.MessageID,
-            })
-          }
-        }
-      } catch (err) {
-        // If the entire batch call fails, mark all messages in the chunk as failed
-        for (const params of chunk) {
+      return {
+        ...templateKey,
+        From: this.config.senderEmail,
+        To: params.recipient.email,
+        TemplateModel: params.variables,
+      }
+    })
+
+    try {
+      const responses = await this.client.sendEmailBatchWithTemplates(messages)
+      const results: SendResult[] = []
+
+      for (let j = 0; j < responses.length; j++) {
+        const res = responses[j]!
+        const params = chunk[j]!
+
+        if (res.ErrorCode !== 0) {
           results.push({
             success: false,
             recipientId: params.recipient.email,
-            error: err instanceof Error ? err.message : String(err),
+            error: `Postmark error ${res.ErrorCode}: ${res.Message}`,
+          })
+        } else {
+          results.push({
+            success: true,
+            recipientId: params.recipient.email,
+            providerMessageId: res.MessageID,
           })
         }
       }
-    }
 
-    return results
+      return results
+    } catch (err) {
+      // If the entire batch call fails, mark all messages as failed
+      return chunk.map((params) => ({
+        success: false,
+        recipientId: params.recipient.email,
+        error: err instanceof Error ? err.message : String(err),
+      }))
+    }
   }
 }
 

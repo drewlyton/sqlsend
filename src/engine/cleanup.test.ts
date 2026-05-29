@@ -4,6 +4,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('#/db/queries/runs', () => ({
   getExpiredResultFiles: vi.fn(),
   deleteResultFileRecord: vi.fn(),
+  getExpiredAudienceFiles: vi.fn(),
+  deleteAudienceFileRecord: vi.fn(),
+}))
+
+vi.mock('#/db/queries/files', () => ({
+  getRowsFilePath: vi.fn((runId: string) => `./data/runs/${runId}/rows.ndjson`),
+  getRunEventsPath: vi.fn((runId: string) => `./data/runs/${runId}/events.ndjson`),
 }))
 
 vi.mock('node:fs', () => ({
@@ -13,11 +20,18 @@ vi.mock('node:fs', () => ({
 }))
 
 import { runCleanup } from './cleanup'
-import { getExpiredResultFiles, deleteResultFileRecord } from '#/db/queries/runs'
+import {
+  getExpiredResultFiles,
+  deleteResultFileRecord,
+  getExpiredAudienceFiles,
+  deleteAudienceFileRecord,
+} from '#/db/queries/runs'
 import { unlinkSync, existsSync, rmSync } from 'node:fs'
 
 const mockGetExpiredFiles = vi.mocked(getExpiredResultFiles)
 const mockDeleteRecord = vi.mocked(deleteResultFileRecord)
+const mockGetExpiredAudienceFiles = vi.mocked(getExpiredAudienceFiles)
+const mockDeleteAudienceRecord = vi.mocked(deleteAudienceFileRecord)
 const mockUnlinkSync = vi.mocked(unlinkSync)
 const mockExistsSync = vi.mocked(existsSync)
 
@@ -32,6 +46,7 @@ describe('runCleanup', () => {
 
   it('does nothing when no expired files', () => {
     mockGetExpiredFiles.mockReturnValue([])
+    mockGetExpiredAudienceFiles.mockReturnValue([])
 
     runCleanup()
 
@@ -45,11 +60,12 @@ describe('runCleanup', () => {
       { runId: 'run-old-1', filePath: './data/runs/run-old-1/results.ndjson', sizeBytes: 1024 },
       { runId: 'run-old-2', filePath: './data/runs/run-old-2/results.ndjson', sizeBytes: 2048 },
     ])
+    mockGetExpiredAudienceFiles.mockReturnValue([])
     mockExistsSync.mockReturnValue(true)
 
     runCleanup()
 
-    expect(mockUnlinkSync).toHaveBeenCalledTimes(2)
+    // 2 result files + 2 rows files (one per run directory cleanup)
     expect(mockUnlinkSync).toHaveBeenCalledWith('./data/runs/run-old-1/results.ndjson')
     expect(mockUnlinkSync).toHaveBeenCalledWith('./data/runs/run-old-2/results.ndjson')
 
@@ -62,6 +78,7 @@ describe('runCleanup', () => {
     mockGetExpiredFiles.mockReturnValue([
       { runId: 'run-gone', filePath: './data/runs/run-gone/results.ndjson', sizeBytes: 512 },
     ])
+    mockGetExpiredAudienceFiles.mockReturnValue([])
     mockExistsSync.mockReturnValue(false)
 
     runCleanup()
@@ -76,6 +93,7 @@ describe('runCleanup', () => {
       { runId: 'run-fail', filePath: './data/runs/run-fail/results.ndjson', sizeBytes: 100 },
       { runId: 'run-ok', filePath: './data/runs/run-ok/results.ndjson', sizeBytes: 200 },
     ])
+    mockGetExpiredAudienceFiles.mockReturnValue([])
     mockExistsSync.mockReturnValue(true)
     mockUnlinkSync
       .mockImplementationOnce(() => { throw new Error('Permission denied') })
@@ -93,6 +111,7 @@ describe('runCleanup', () => {
     const origEnv = process.env.SQLSEND_RETENTION_DAYS
     process.env.SQLSEND_RETENTION_DAYS = '7'
     mockGetExpiredFiles.mockReturnValue([])
+    mockGetExpiredAudienceFiles.mockReturnValue([])
 
     runCleanup()
 

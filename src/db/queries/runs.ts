@@ -1,10 +1,11 @@
 import { eq, and, desc, sql } from 'drizzle-orm'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import { db } from '../index'
-import { runs, runResultFiles, jobs, type RunSelect } from '../schema'
+import { runs, runResultFiles, runAudienceFiles, jobs, type RunSelect } from '../schema'
 import type * as schema from '../schema'
 import {
   getRunResultsPath,
+  getAudienceCsvPath,
   countResultLines,
   getFileSize,
   readResultsPage,
@@ -437,6 +438,129 @@ export function createRunQueries(database: DB) {
 
       return rows.length > 0 ? rows[0]!.filePath : null
     },
+
+    // -----------------------------------------------------------------------
+    // Audience file queries
+    // -----------------------------------------------------------------------
+
+    /**
+     * Finalize audience CSV: count lines, get file size, insert into
+     * run_audience_files table.
+     */
+    finalizeAudienceFile(runId: string): void {
+      const filePath = getAudienceCsvPath(runId)
+      const sizeBytes = getFileSize(filePath)
+
+      // Row count = total lines minus the header row
+      const totalLines = countResultLines(filePath)
+      const rowCount = Math.max(0, totalLines - 1)
+
+      database
+        .insert(runAudienceFiles)
+        .values({
+          runId,
+          filePath,
+          rowCount,
+          sizeBytes,
+          createdAt: new Date(),
+        })
+        .run()
+    },
+
+    /**
+     * Get the file path for a run's audience CSV. Returns null if no audience file exists.
+     */
+    getAudienceFilePath(runId: string): string | null {
+      const rows = database
+        .select({ filePath: runAudienceFiles.filePath })
+        .from(runAudienceFiles)
+        .where(eq(runAudienceFiles.runId, runId))
+        .all()
+
+      return rows.length > 0 ? rows[0]!.filePath : null
+    },
+
+    /**
+     * Check if a run has an audience file.
+     */
+    hasAudienceFile(runId: string): boolean {
+      const rows = database
+        .select({ runId: runAudienceFiles.runId })
+        .from(runAudienceFiles)
+        .where(eq(runAudienceFiles.runId, runId))
+        .all()
+
+      return rows.length > 0
+    },
+
+    /**
+     * Delete an audience file record from the database.
+     */
+    deleteAudienceFileRecord(runId: string): void {
+      database
+        .delete(runAudienceFiles)
+        .where(eq(runAudienceFiles.runId, runId))
+        .run()
+    },
+
+    /**
+     * Find audience files eligible for cleanup (mirrors getExpiredResultFiles logic).
+     */
+    getExpiredAudienceFiles(
+      retentionDays: number,
+      keepPerJob: number,
+    ): Array<{ runId: string; filePath: string; sizeBytes: number }> {
+      const cutoff = new Date(
+        Date.now() - retentionDays * 24 * 60 * 60 * 1000,
+      )
+
+      const allFiles = database
+        .select({
+          runId: runAudienceFiles.runId,
+          filePath: runAudienceFiles.filePath,
+          sizeBytes: runAudienceFiles.sizeBytes,
+          createdAt: runAudienceFiles.createdAt,
+          jobId: runs.jobId,
+          runStatus: runs.status,
+        })
+        .from(runAudienceFiles)
+        .innerJoin(runs, eq(runAudienceFiles.runId, runs.id))
+        .all()
+
+      // Group by jobId to find the most recent N per job
+      const byJob = new Map<string, typeof allFiles>()
+      for (const file of allFiles) {
+        const group = byJob.get(file.jobId) ?? []
+        group.push(file)
+        byJob.set(file.jobId, group)
+      }
+
+      // Build set of run IDs to preserve (most recent N per job)
+      const preserveIds = new Set<string>()
+      for (const [, files] of byJob) {
+        files.sort(
+          (a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0),
+        )
+        for (let i = 0; i < Math.min(keepPerJob, files.length); i++) {
+          preserveIds.add(files[i]!.runId)
+        }
+      }
+
+      return allFiles.filter((file) => {
+        if (file.runStatus === 'pending' || file.runStatus === 'running') {
+          return false
+        }
+        if (preserveIds.has(file.runId)) {
+          return false
+        }
+        const fileAge = file.createdAt?.getTime() ?? Date.now()
+        return fileAge < cutoff.getTime()
+      }).map((f) => ({
+        runId: f.runId,
+        filePath: f.filePath,
+        sizeBytes: f.sizeBytes,
+      }))
+    },
   }
 }
 
@@ -459,3 +583,8 @@ export const finalizeRunResults = queries.finalizeRunResults
 export const getExpiredResultFiles = queries.getExpiredResultFiles
 export const deleteResultFileRecord = queries.deleteResultFileRecord
 export const getRunResultFilePath = queries.getRunResultFilePath
+export const finalizeAudienceFile = queries.finalizeAudienceFile
+export const getAudienceFilePath = queries.getAudienceFilePath
+export const hasAudienceFile = queries.hasAudienceFile
+export const deleteAudienceFileRecord = queries.deleteAudienceFileRecord
+export const getExpiredAudienceFiles = queries.getExpiredAudienceFiles

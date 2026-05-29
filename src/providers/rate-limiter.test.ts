@@ -1,55 +1,110 @@
 import { describe, it, expect } from 'vitest'
-import { RateLimiter, createRateLimiter } from './rate-limiter'
+import { ConcurrentRateLimiter, createRateLimiter } from './rate-limiter'
 
-describe('RateLimiter', () => {
-  it('first call returns immediately', async () => {
-    const limiter = new RateLimiter(20) // 50ms between calls
+describe('ConcurrentRateLimiter', () => {
+  it('first acquire returns immediately', async () => {
+    const limiter = new ConcurrentRateLimiter(20, 5)
     const start = Date.now()
 
-    await limiter.wait()
+    await limiter.acquire()
+    limiter.release()
 
     const elapsed = Date.now() - start
-    // First call should be near-instant (< 10ms)
     expect(elapsed).toBeLessThan(10)
   })
 
-  it('enforces minimum delay between calls', async () => {
-    const limiter = new RateLimiter(10) // 100ms between calls
-    await limiter.wait() // First call — immediate
+  it('enforces rate limiting between sequential acquires', async () => {
+    // 10 per second = 100ms between calls when tokens are exhausted
+    const limiter = new ConcurrentRateLimiter(10, 1)
 
+    // Exhaust the token bucket with rapid acquires
+    for (let i = 0; i < 10; i++) {
+      await limiter.acquire()
+      limiter.release()
+    }
+
+    // Next acquire should wait for a token refill (~100ms)
     const start = Date.now()
-    await limiter.wait() // Second call — should wait ~100ms
-
+    await limiter.acquire()
+    limiter.release()
     const elapsed = Date.now() - start
-    // Should be at least 90ms (allowing some jitter)
-    expect(elapsed).toBeGreaterThanOrEqual(80)
+
+    expect(elapsed).toBeGreaterThanOrEqual(50)
   })
 
-  it('does not wait if enough time has passed', async () => {
-    const limiter = new RateLimiter(100) // 10ms between calls
-    await limiter.wait()
+  it('limits concurrency to maxConcurrent', async () => {
+    const limiter = new ConcurrentRateLimiter(100, 2)
+    let peakConcurrent = 0
+    let currentConcurrent = 0
 
-    // Wait longer than the interval
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    const tasks = Array.from({ length: 5 }, async () => {
+      await limiter.acquire()
+      currentConcurrent++
+      peakConcurrent = Math.max(peakConcurrent, currentConcurrent)
+      // Simulate some async work
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      currentConcurrent--
+      limiter.release()
+    })
 
-    const start = Date.now()
-    await limiter.wait()
-    const elapsed = Date.now() - start
+    await Promise.all(tasks)
 
-    // Should be near-instant since we already waited
-    expect(elapsed).toBeLessThan(10)
+    // Peak concurrency should never exceed maxConcurrent
+    expect(peakConcurrent).toBeLessThanOrEqual(2)
+  })
+
+  it('allows concurrent execution up to the limit', async () => {
+    const limiter = new ConcurrentRateLimiter(100, 3)
+    let peakConcurrent = 0
+    let currentConcurrent = 0
+
+    const tasks = Array.from({ length: 6 }, async () => {
+      await limiter.acquire()
+      currentConcurrent++
+      peakConcurrent = Math.max(peakConcurrent, currentConcurrent)
+      await new Promise((resolve) => setTimeout(resolve, 30))
+      currentConcurrent--
+      limiter.release()
+    })
+
+    await Promise.all(tasks)
+
+    // Should reach the concurrency limit
+    expect(peakConcurrent).toBe(3)
+  })
+
+  it('release wakes up waiting acquires', async () => {
+    const limiter = new ConcurrentRateLimiter(100, 1)
+
+    await limiter.acquire()
+
+    // This acquire should block until release
+    let resolved = false
+    const pending = limiter.acquire().then(() => {
+      resolved = true
+    })
+
+    // Give microtasks a chance to run
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(resolved).toBe(false)
+
+    limiter.release() // Should wake up the pending acquire
+    await pending
+    expect(resolved).toBe(true)
+
+    limiter.release()
   })
 })
 
 describe('createRateLimiter', () => {
   it('creates a limiter for known provider types', () => {
     const knockLimiter = createRateLimiter('knock')
-    expect(knockLimiter).toBeInstanceOf(RateLimiter)
+    expect(knockLimiter).toBeInstanceOf(ConcurrentRateLimiter)
 
     const postmarkLimiter = createRateLimiter('postmark')
-    expect(postmarkLimiter).toBeInstanceOf(RateLimiter)
+    expect(postmarkLimiter).toBeInstanceOf(ConcurrentRateLimiter)
 
     const loopsLimiter = createRateLimiter('loops')
-    expect(loopsLimiter).toBeInstanceOf(RateLimiter)
+    expect(loopsLimiter).toBeInstanceOf(ConcurrentRateLimiter)
   })
 })

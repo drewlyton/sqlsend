@@ -124,3 +124,19 @@ export const runResultFiles = sqliteTable('run_result_files', {
 
 export type RunResultFileSelect = typeof runResultFiles.$inferSelect
 export type RunResultFileInsert = typeof runResultFiles.$inferInsert
+
+// ---------------------------------------------------------------------------
+// Run audience files — CSV snapshots of the query results before sending
+// ---------------------------------------------------------------------------
+export const runAudienceFiles = sqliteTable('run_audience_files', {
+  runId: text('run_id').primaryKey(), // FK to runs (1:1)
+  filePath: text('file_path').notNull(), // e.g. data/runs/<run-id>/audience.csv
+  rowCount: integer('row_count').notNull(),
+  sizeBytes: integer('size_bytes').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+})
+
+export type RunAudienceFileSelect = typeof runAudienceFiles.$inferSelect
+export type RunAudienceFileInsert = typeof runAudienceFiles.$inferInsert

@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { existsSync } from 'node:fs'
 import { z } from 'zod'
 import { ZipFile } from 'yazl'
+import { readFileSync } from 'node:fs'
 import {
   insertRun,
   getRunById,
@@ -10,10 +11,13 @@ import {
   readRunResults,
   updateRunStatus,
   getRunResultFilePath,
+  getAudienceFilePath,
+  hasAudienceFile,
 } from '#/db/queries/runs'
 import { getJobById } from '#/db/queries/jobs'
 import type { Run, RunDetails } from '#/db/queries/runs'
-import type { RowResult, RowStatusFilter } from '#/db/queries/files'
+import { readRunEvents } from '#/db/queries/files'
+import type { RowResult, RowStatusFilter, RunEvent } from '#/db/queries/files'
 
 // ---------------------------------------------------------------------------
 // Serializable response types
@@ -230,4 +234,93 @@ export const downloadRunLogFn = createServerFn({ method: 'GET' })
       data: zipData.toString('base64'),
       fileName: `run-${data.runId}.zip`,
     }
+  })
+
+// ---------------------------------------------------------------------------
+// Audience CSV
+// ---------------------------------------------------------------------------
+
+/** Response shape for the audience CSV download. */
+export type DownloadAudienceCsvResponse = {
+  /** Base64-encoded CSV file content. */
+  data: string
+  /** Suggested filename for the download. */
+  fileName: string
+}
+
+/**
+ * Download the audience CSV snapshot for a run, base64-encoded.
+ */
+export const downloadAudienceCsvFn = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) => {
+    if (
+      !data ||
+      typeof data !== 'object' ||
+      !('runId' in data) ||
+      typeof (data as { runId: unknown }).runId !== 'string'
+    ) {
+      throw new Error('runId is required')
+    }
+    return { runId: (data as { runId: string }).runId }
+  })
+  .handler(async ({ data }): Promise<DownloadAudienceCsvResponse> => {
+    const filePath = getAudienceFilePath(data.runId)
+    if (!filePath || !existsSync(filePath)) {
+      throw new Error('No audience file found for this run')
+    }
+
+    const csvData = readFileSync(filePath)
+
+    return {
+      data: csvData.toString('base64'),
+      fileName: `audience-${data.runId}.csv`,
+    }
+  })
+
+/**
+ * Check if a run has an audience CSV file available for download.
+ */
+export const hasAudienceFileFn = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) => {
+    if (
+      !data ||
+      typeof data !== 'object' ||
+      !('runId' in data) ||
+      typeof (data as { runId: unknown }).runId !== 'string'
+    ) {
+      throw new Error('runId is required')
+    }
+    return { runId: (data as { runId: string }).runId }
+  })
+  .handler(async ({ data }): Promise<{ available: boolean }> => {
+    return { available: hasAudienceFile(data.runId) }
+  })
+
+// ---------------------------------------------------------------------------
+// Run events (live log)
+// ---------------------------------------------------------------------------
+
+/** Response shape for run events polling. */
+export type RunEventsResponse = {
+  events: RunEvent[]
+  nextCursor: number
+}
+
+/**
+ * Get run events for the live log, with cursor-based incremental polling.
+ * Pass `afterLine` from the previous response's `nextCursor` to only get new events.
+ */
+export const getRunEventsFn = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) => {
+    if (!data || typeof data !== 'object' || !('runId' in data)) {
+      throw new Error('runId is required')
+    }
+    const d = data as { runId: string; afterLine?: number }
+    return {
+      runId: String(d.runId),
+      afterLine: Number(d.afterLine ?? 0),
+    }
+  })
+  .handler(async ({ data }): Promise<RunEventsResponse> => {
+    return readRunEvents(data.runId, data.afterLine)
   })
